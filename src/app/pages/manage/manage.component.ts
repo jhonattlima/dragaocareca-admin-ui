@@ -820,7 +820,7 @@ export class ManageComponent implements OnInit, OnDestroy {
     const state = this.getTrailerCandidateReviewState(editor);
     if (!candidate || !this.canDecideTrailerCandidate(editor)) return;
     const confirmation = decision === 'approve'
-      ? 'Approve this exact candidate? It will replace the current trailer and start the configured replacement workflow. YouTube upload remains a separate action.'
+      ? 'Approve this exact candidate? It will replace the local trailer only. Upload to YouTube remains a separate private action; Save Episode creates the final promotion.'
       : 'Reject this candidate? It will not replace the current trailer or be sent to any destination.';
     if (!window.confirm(confirmation)) return;
 
@@ -847,12 +847,7 @@ export class ManageComponent implements OnInit, OnDestroy {
           state.decisionMessage = 'Candidate rejected. The current trailer was not replaced.';
           return;
         }
-        if (!result.sourceRevision) {
-          state.decisionError = 'The candidate was approved, but replacement status could not be linked. Refresh the episode before reporting completion.';
-          return;
-        }
-        state.decisionMessage = 'Candidate approved. The current trailer was replaced locally; configured destination replacement has started. YouTube remains a separate manual action.';
-        this.loadTrailerReplacementStatus(editor, candidate.episodeId, result.sourceRevision, generation);
+        state.decisionMessage = 'Candidate approved and replaced locally. Upload to YouTube remains a separate private action; Save Episode creates the final promotion.';
       },
       error: () => {
         if (!this.isActiveTrailerCandidateRequest(editor, candidate.episodeId, generation)) return;
@@ -1686,15 +1681,7 @@ export class ManageComponent implements OnInit, OnDestroy {
             state.error = candidateReview.decisionError;
             return;
           }
-          if (!result.sourceRevision) {
-            state.startInFlight = null;
-            candidateReview.decisionError = 'The trailer was approved, but its replacement could not be confirmed. Refresh the episode before starting YouTube upload.';
-            state.error = candidateReview.decisionError;
-            return;
-          }
-
-          candidateReview.decisionMessage = 'Trailer approved and replacement started for connected destinations. Starting the private YouTube upload…';
-          this.loadTrailerReplacementStatus(editor, episodeId, result.sourceRevision, candidateGeneration);
+          candidateReview.decisionMessage = 'Trailer approved. Starting the private YouTube upload… Save Episode to create the final Telegram promotion; social posts wait for release.';
           editor.formModel.trailerVideoFileName = `episodes/${episodeId}/trailer.mp4`;
           videoState.status = 'finalized';
           videoState.episodeId = episodeId;

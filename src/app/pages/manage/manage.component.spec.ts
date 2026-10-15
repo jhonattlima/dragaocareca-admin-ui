@@ -1009,24 +1009,21 @@ describe('ManageComponent summary flow', () => {
     (component as unknown as { clearEpisodeGenerationPolling: () => void }).clearEpisodeGenerationPolling();
   });
 
-  it('decides only the exact displayed candidate and loads API replacement truth by returned revision', () => {
+  it('decides only the exact displayed candidate without requesting destination replacement before Save', () => {
     const revision = `episode:42:${'c'.repeat(64)}`;
     apiService.getCurrentTrailerCandidate.and.returnValue(of(trailerCandidateStatus(42)));
     apiService.decideTrailerCandidate.and.returnValue(of({
       status: 'approved', candidateId: 'candidate-42', episodeId: 42, version: 3,
       sourceFingerprint: 'a'.repeat(64), sourceRevision: revision,
     }));
-    apiService.getTrailerReplacementStatus.and.returnValue(of(trailerReplacementStatus(42, { sourceRevision: revision })));
     spyOn(window, 'confirm').and.returnValue(true);
     component.startEdit({ episodeId: 42, title: 'Episode 42', summary: 'Summary', pubDate: '2026-07-24T00:00:00.000Z', explicit: 'no' });
 
     component.decideTrailerCandidate(component.episodesEditorState, 'approve');
 
     expect(apiService.decideTrailerCandidate).toHaveBeenCalledOnceWith(42, 'candidate-42', 'approve', 3, 'a'.repeat(64));
-    expect(apiService.getTrailerReplacementStatus).toHaveBeenCalledOnceWith(42, revision);
-    expect(component.getTrailerReplacementStatus(component.episodesEditorState)?.replacementComplete).toBeFalse();
-    expect(component.getTrailerReplacementSummary(component.episodesEditorState)).toContain('separate Upload to YouTube action');
-    expect(component.getTelegramReplacementLabel(component.episodesEditorState)).toContain('pending');
+    expect(apiService.getTrailerReplacementStatus).not.toHaveBeenCalled();
+    expect(component.getTrailerDecisionMessage(component.episodesEditorState)).toContain('Save Episode creates the final promotion');
     expect(component.canDecideTrailerCandidate(component.episodesEditorState)).toBeFalse();
     component.ngOnDestroy();
   });
