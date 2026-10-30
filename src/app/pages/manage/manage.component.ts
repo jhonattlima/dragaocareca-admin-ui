@@ -1709,6 +1709,7 @@ export class ManageComponent implements OnInit, OnDestroy {
     sourceFileName: string,
     sourceGeneration: number,
     startToken: symbol,
+    refreshedDraftReservation = false,
   ): void {
     const state = this.getYoutubeTrailerJobState(editor);
     if (!editor.editingEpisodeId && !editor.trailerVideoDraftId) {
@@ -1744,6 +1745,30 @@ export class ManageComponent implements OnInit, OnDestroy {
       },
       error: (error) => {
         if (state.startInFlight !== startToken || !this.isCurrentYoutubeSource(editor, state, episodeId, sourceGeneration, sourceFileName)) {
+          return;
+        }
+        // A restored browser form can retain a reservation that was consumed,
+        // replaced, or expired while the page was open. Refresh it once and
+        // retry transparently; a real server-side rejection is still shown.
+        if (!editor.editingEpisodeId && error?.status === 409 && !refreshedDraftReservation) {
+          editor.trailerVideoDraftId = null;
+          this.getTrailerVideoState(editor).draftId = null;
+          this.apiService.reserveEpisodeDraft(episodeId).subscribe({
+            next: (reservation) => {
+              if (state.startInFlight !== startToken
+                || !this.isCurrentYoutubeSource(editor, state, episodeId, sourceGeneration, sourceFileName)) return;
+              editor.trailerVideoDraftId = reservation.draftId;
+              this.getTrailerVideoState(editor).draftId = reservation.draftId;
+              this.persistFormDraft(editor);
+              this.requestYoutubeTrailerJob(editor, episodeId, sourceFileName, sourceGeneration, startToken, true);
+            },
+            error: (reservationError) => {
+              if (state.startInFlight !== startToken) return;
+              state.startInFlight = null;
+              state.error = reservationError?.error?.message ?? 'Could not refresh the episode draft reservation.';
+              this.errorMessage = state.error;
+            },
+          });
           return;
         }
         state.startInFlight = null;
