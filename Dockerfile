@@ -8,7 +8,7 @@ COPY . .
 RUN npm run build -- --configuration=$NG_CONFIGURATION
 
 FROM nginx:1.27-alpine
-COPY --from=build /app/dist/dragaocareca-admin-web /usr/share/nginx/html
+COPY --from=build /app/dist/dragaocareca-admin-ui /usr/share/nginx/html
 RUN printf '%s\n' \
   'server {' \
   '  listen 80;' \

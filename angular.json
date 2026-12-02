@@ -3,7 +3,7 @@
   "version": 1,
   "newProjectRoot": "projects",
   "projects": {
-    "dragaocareca-admin-web": {
+    "dragaocareca-admin-ui": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -17,7 +17,7 @@
         "build": {
           "builder": "@angular-devkit/build-angular:browser",
           "options": {
-            "outputPath": "dist/dragaocareca-admin-web",
+            "outputPath": "dist/dragaocareca-admin-ui",
             "index": "src/index.html",
             "main": "src/main.ts",
             "polyfills": [
@@ -80,10 +80,10 @@
           "builder": "@angular-devkit/build-angular:dev-server",
           "configurations": {
             "production": {
-              "browserTarget": "dragaocareca-admin-web:build:production"
+              "browserTarget": "dragaocareca-admin-ui:build:production"
             },
             "development": {
-              "browserTarget": "dragaocareca-admin-web:build:development"
+              "browserTarget": "dragaocareca-admin-ui:build:development"
             }
           },
           "defaultConfiguration": "development"
@@ -91,7 +91,7 @@
         "extract-i18n": {
           "builder": "@angular-devkit/build-angular:extract-i18n",
           "options": {
-            "browserTarget": "dragaocareca-admin-web:build"
+            "browserTarget": "dragaocareca-admin-ui:build"
           }
         },
         "test": {

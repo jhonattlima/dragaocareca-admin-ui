@@ -1,4 +1,4 @@
-# dragaocareca-admin-web
+# dragaocareca-admin-ui
 
 ## Context First (AI / Agent)
 Before making changes, read:
@@ -13,7 +13,7 @@ Angular frontend for `dragaocareca-admin-api`.
 
 Workspace layout:
 - `/home/jhonatt/repos/dragaocareca-ecosystem/apps/dragaocareca-admin-api`
-- `/home/jhonatt/repos/dragaocareca-ecosystem/apps/dragaocareca-admin-web`
+- `/home/jhonatt/repos/dragaocareca-ecosystem/apps/dragaocareca-admin-ui`
 
 ## Run
 

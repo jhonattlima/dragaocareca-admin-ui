@@ -1,4 +1,4 @@
-# AGENTS.md - dragaocareca-admin-web
+# AGENTS.md - dragaocareca-admin-ui
 
 ## Mandatory Context Loading
 1. Read `docs/README.md` before any implementation.

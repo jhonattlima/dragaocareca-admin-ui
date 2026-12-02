@@ -4,7 +4,7 @@
 
 The live admin web is one of the four application checkouts managed by
 `dragaocareca-deploy`. The VPS checkout is
-`/srv/dragaocareca/apps/dragaocareca-admin-web`, pinned to an immutable commit
+`/srv/dragaocareca/apps/dragaocareca-admin-ui`, pinned to an immutable commit
 in `/srv/dragaocareca/deploy/secrets/repositories.env`. Do not deploy by
 copying a local `dist/` directory or editing the VPS checkout manually.
 
@@ -215,8 +215,8 @@ The root shell spec is not the feature-verification source of truth. Use the foc
 ## AI Prompt Starter
 
 ```text
-Project: dragaocareca-admin-web
-Path: /home/jhonatt/repos/dragaocareca-ecosystem/apps/dragaocareca-admin-web
+Project: dragaocareca-admin-ui
+Path: /home/jhonatt/repos/dragaocareca-ecosystem/apps/dragaocareca-admin-ui
 Read docs/README.md first, then docs/ARCHITECTURE.md and docs/CONFIGURATION.md when implementing changes.
 Preserve sectioned legacy-like admin layout.
 Keep business logic on backend; frontend should call APIs only.
