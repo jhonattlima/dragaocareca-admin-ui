@@ -12,8 +12,8 @@ Before making changes, read:
 Angular frontend for `dragaocareca-admin-api`.
 
 Workspace layout:
-- `/home/jhonatt/repos/dragaocareca-admin-api`
-- `/home/jhonatt/repos/dragaocareca-admin-web`
+- `/home/jhonatt/repos/dragaocareca-ecosystem/apps/dragaocareca-admin-api`
+- `/home/jhonatt/repos/dragaocareca-ecosystem/apps/dragaocareca-admin-web`
 
 ## Run
 

@@ -216,7 +216,7 @@ The root shell spec is not the feature-verification source of truth. Use the foc
 
 ```text
 Project: dragaocareca-admin-web
-Path: /home/jhonatt/repos/dragaocareca-admin-web
+Path: /home/jhonatt/repos/dragaocareca-ecosystem/apps/dragaocareca-admin-web
 Read docs/README.md first, then docs/ARCHITECTURE.md and docs/CONFIGURATION.md when implementing changes.
 Preserve sectioned legacy-like admin layout.
 Keep business logic on backend; frontend should call APIs only.
