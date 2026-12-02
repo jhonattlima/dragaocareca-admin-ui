@@ -10,7 +10,7 @@ analysis_date: 2026-07-24
 ## Directory Layout
 
 ```text
-dragaocareca-admin-web/
+dragaocareca-admin-ui/
 ├── angular.json              # Angular CLI project configuration
 ├── package.json              # Scripts, deps, and build/test entry points
 ├── package-lock.json         # npm lockfile
