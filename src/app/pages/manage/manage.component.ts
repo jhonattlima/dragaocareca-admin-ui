@@ -1334,10 +1334,10 @@ export class ManageComponent implements OnInit, OnDestroy {
         state.loading = false;
         state.candidate = candidate;
         state.sourceFingerprint = candidate.sourceFingerprint;
-        this.syncTrailerCaptionPreference(state, candidate);
         if (!state.transcriptDirty && typeof candidate.transcriptText === 'string') {
           state.transcriptText = this.normalizeTrailerTranscriptText(candidate.transcriptText);
         }
+        this.syncTrailerCaptionPreference(state, candidate);
         this.syncTrailerCandidatePreview(editor, candidate, generation);
         this.scheduleTrailerCandidatePoll(editor, candidate, generation);
       },
@@ -1384,10 +1384,10 @@ export class ManageComponent implements OnInit, OnDestroy {
             || updated.sourceFingerprint !== candidate.sourceFingerprint) return;
           state.subscription = null;
           state.candidate = updated;
-          this.syncTrailerCaptionPreference(state, updated);
           if (!state.transcriptDirty && typeof updated.transcriptText === 'string') {
             state.transcriptText = this.normalizeTrailerTranscriptText(updated.transcriptText);
           }
+          this.syncTrailerCaptionPreference(state, updated);
           this.syncTrailerCandidatePreview(editor, updated, generation);
           this.scheduleTrailerCandidatePoll(editor, updated, generation);
         },
