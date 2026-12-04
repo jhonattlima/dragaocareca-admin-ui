@@ -811,6 +811,23 @@ describe('ManageComponent summary flow', () => {
     expect(apiService.generateTrailerCandidate).toHaveBeenCalledOnceWith(42, 'Latest edited transcript', 'a'.repeat(64), false);
   });
 
+  it('re-enables timed captions when reopening a waveform-only candidate with a transcript', () => {
+    const editor = component.episodesEditorState;
+    apiService.getCurrentTrailerCandidate.and.returnValue(of(trailerCandidateStatus(42, {
+      status: 'ready', progress: 100, transcriptStatus: 'done', transcriptText: 'Recovered transcript',
+      captionMode: 'disabled', captionStatus: 'waveform_only', captionReasonCode: 'captions_disabled',
+    })));
+    component.startEdit({
+      episodeId: 42, title: 'Episode 42', summary: 'Summary', pubDate: '2026-07-24T00:00:00.000Z', explicit: 'no',
+    });
+
+    expect(component.isTimedCaptionsEligible(editor)).toBeTrue();
+    expect(component.includeTimedCaptions(editor)).toBeTrue();
+    component.generateTrailer(editor);
+
+    expect(apiService.generateTrailerCandidate).toHaveBeenCalledOnceWith(42, 'Recovered transcript', 'a'.repeat(64), true);
+  });
+
   it('does not let a delayed render overwrite a newer transcript edit or approve its older revision', () => {
     const editor = component.episodesEditorState;
     const delayedRender = new Subject<TrailerCandidateReviewStatus>();

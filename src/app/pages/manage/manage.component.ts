@@ -1002,8 +1002,8 @@ export class ManageComponent implements OnInit, OnDestroy {
     state.transcriptText = value;
     state.transcriptDirty = true;
     state.transcriptEditVersion += 1;
-    state.includeTimedCaptions = false;
-    state.captionEligible = false;
+    state.includeTimedCaptions = Boolean(this.normalizeTrailerTranscriptText(value));
+    state.captionEligible = state.includeTimedCaptions;
     state.captionPreferenceTouched = false;
   }
 
@@ -1460,14 +1460,14 @@ export class ManageComponent implements OnInit, OnDestroy {
   }
 
   private syncTrailerCaptionPreference(state: TrailerCandidateReviewState, candidate: TrailerCandidateReviewStatus): void {
-    const retryableCaptionFailure = ['alignment_failed', 'alignment_provenance_stale', 'alignment_coverage_insufficient', 'alignment_timing_invalid', 'quality_below_calibration', 'caption_render_failed'].includes(candidate.captionReasonCode ?? '');
-    if (candidate.captionStatus === 'eligible'
-      || (candidate.captionMode === 'automatic' && candidate.captionStatus === 'included')
-      || retryableCaptionFailure) state.captionEligible = true;
-    else if (candidate.captionReasonCode !== 'captions_disabled') state.captionEligible = false;
+    const transcriptAvailable = candidate.transcriptStatus === 'done'
+      && Boolean(this.normalizeTrailerTranscriptText(state.transcriptText));
+    state.captionEligible = transcriptAvailable;
     if (state.captionPreferenceTouched) return;
-    state.includeTimedCaptions = candidate.captionMode === 'automatic'
-      && ['eligible', 'included'].includes(candidate.captionStatus);
+    // Captions are the normal generation path whenever a transcript exists.
+    // An explicit opt-out remains respected for the active editor session, but
+    // a prior waveform-only candidate must not permanently disable regeneration.
+    state.includeTimedCaptions = transcriptAvailable;
   }
 
   private validateTrailerCandidatePreviewGrant(grant: TrailerCandidatePreviewGrant, candidate: TrailerCandidateReviewStatus): string | null {
