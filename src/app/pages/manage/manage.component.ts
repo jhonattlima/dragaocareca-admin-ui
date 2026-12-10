@@ -430,6 +430,10 @@ export class ManageComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.restoreFormDrafts();
+    this.restoreEpisodeGenerationPolling(
+      this.addEditorState.formModel.episodeId,
+      this.addEditorState,
+    );
     this.transcriptionClockTimer = window.setInterval(() => {
       this.transcriptionClockTick = Date.now();
     }, 1000);
@@ -2367,6 +2371,10 @@ export class ManageComponent implements OnInit, OnDestroy {
     }
 
     this.scheduleAddEditorDefaults();
+    this.restoreEpisodeGenerationPolling(
+      this.addEditorState.formModel.episodeId,
+      this.addEditorState,
+    );
   }
 
   openDeleteEpisode(episode: Episode): void {
@@ -2677,8 +2685,14 @@ export class ManageComponent implements OnInit, OnDestroy {
 
     switch (status) {
       case 'pending':
+        if (editor.formModel.transcriptError) {
+          return `Transcription is still running, but its status could not be checked: ${editor.formModel.transcriptError} Retrying automatically…`;
+        }
         return `Transcription queued in the background using ${this.formatProvider(editor.formModel.transcriptProvider)}.`;
       case 'processing':
+        if (editor.formModel.transcriptError) {
+          return `Transcription is still running, but its status could not be checked: ${editor.formModel.transcriptError} Retrying automatically…`;
+        }
         return `Transcribing the episode audio using ${this.formatProvider(editor.formModel.transcriptProvider)}... ${this.getTranscriptionProgress(editor)}%${this.getTranscriptionTimingSuffix(editor)}`;
       case 'done':
         return `Transcript saved and ready. Generated using ${this.formatProvider(editor.formModel.transcriptProvider)}.`;
@@ -3581,10 +3595,11 @@ export class ManageComponent implements OnInit, OnDestroy {
           }
         },
         error: (error) => {
-          this.transcriptionTerminalFailures.add(episodeId);
-          editor.formModel.transcriptStatus = 'error';
-          editor.formModel.transcriptError = error?.error?.message ?? error?.message ?? 'Could not check transcription status.';
-          this.clearTranscriptionStatusPolling();
+          // A failed status request does not mean the background provider job
+          // failed. Keep polling and tell the operator that recovery is active.
+          editor.formModel.transcriptError = error?.error?.message
+            ?? error?.message
+            ?? 'Could not check transcription status.';
         },
       });
     };

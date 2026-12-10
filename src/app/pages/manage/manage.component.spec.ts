@@ -569,9 +569,10 @@ describe('ManageComponent summary flow', () => {
     );
   });
 
-  it('stops transcription polling after a terminal provider failure', () => {
+  it('keeps transcription polling after a transient status failure and shows retry feedback', () => {
     const editor = component.addEditorState;
     editor.formModel.episodeId = 42;
+    editor.formModel.transcriptStatus = 'processing';
     apiService.getEpisodeTranscriptionStatus.and.returnValue(throwError(() => ({
       error: { message: 'Gemini request failed (503): temporary overload' },
     })));
@@ -582,7 +583,28 @@ describe('ManageComponent summary flow', () => {
       .syncTranscriptionStatusPolling(42, editor);
 
     expect(apiService.getEpisodeTranscriptionStatus).toHaveBeenCalledTimes(1);
-    expect(editor.formModel.transcriptStatus).toBe('error');
+    expect(editor.formModel.transcriptStatus).toBe('processing');
+    expect(component.getGenerationStatus(editor)).toContain('Retrying automatically');
+    expect((component as unknown as { transcriptionStatusPollTimer: number | null }).transcriptionStatusPollTimer).not.toBeNull();
+    (component as unknown as { clearEpisodeGenerationPolling: () => void }).clearEpisodeGenerationPolling();
+  });
+
+  it('resumes pending add-episode transcription polling after returning to the add tab', () => {
+    const editor = component.addEditorState;
+    editor.formModel.episodeId = 42;
+    editor.formModel.transcriptStatus = 'processing';
+    apiService.getEpisodeTranscriptionStatus.and.returnValue(of({
+      status: 'processing', transcriptFileName: null, transcriptUpdatedAt: null,
+      transcriptStartedAt: '2026-12-10T14:55:42.000Z', progress: 50,
+      transcriptError: null, provider: 'groq',
+    }));
+
+    component.switchTab('episodes');
+    component.switchTab('add');
+
+    expect(apiService.getEpisodeTranscriptionStatus).toHaveBeenCalledOnceWith(42);
+    expect((component as unknown as { transcriptionStatusPollTimer: number | null }).transcriptionStatusPollTimer).not.toBeNull();
+    (component as unknown as { clearEpisodeGenerationPolling: () => void }).clearEpisodeGenerationPolling();
   });
 
   it('surfaces summary polling failures without blocking the episode form', () => {
