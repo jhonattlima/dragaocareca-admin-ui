@@ -547,10 +547,11 @@ export interface EpisodePublicationStatus {
 export class ApiService {
   constructor(private readonly http: HttpClient) { }
 
-  private uploadEpisodeFile(episodeId: number, file: File, pathSuffix: string): Observable<HttpEvent<Episode>> {
+  private uploadEpisodeFile(episodeId: number, file: File, pathSuffix: string, createIntent = false): Observable<HttpEvent<Episode>> {
     const formData = new FormData();
     formData.append('file', file, file.name);
     return this.http.post<Episode>(`${environment.apiBaseUrl}/episodes/${episodeId}/${pathSuffix}`, formData, {
+      headers: createIntent ? new HttpHeaders({ 'X-Episode-Operation': 'create' }) : new HttpHeaders(),
       observe: 'events',
       reportProgress: true,
     });
@@ -577,12 +578,12 @@ export class ApiService {
     return this.http.delete<DeleteEpisodeResponse>(`${environment.apiBaseUrl}/episodes/${episodeId}`);
   }
 
-  uploadEpisodeAudio(episodeId: number, file: File): Observable<HttpEvent<Episode>> {
-    return this.uploadEpisodeFile(episodeId, file, 'audio');
+  uploadEpisodeAudio(episodeId: number, file: File, createIntent = false): Observable<HttpEvent<Episode>> {
+    return this.uploadEpisodeFile(episodeId, file, 'audio', createIntent);
   }
 
-  uploadEpisodeTrailer(episodeId: number, file: File): Observable<HttpEvent<Episode>> {
-    return this.uploadEpisodeFile(episodeId, file, 'trailer');
+  uploadEpisodeTrailer(episodeId: number, file: File, createIntent = false): Observable<HttpEvent<Episode>> {
+    return this.uploadEpisodeFile(episodeId, file, 'trailer', createIntent);
   }
 
   reserveEpisodeDraft(episodeId: number): Observable<EpisodeTrailerVideoDraftReservation> {
@@ -593,6 +594,7 @@ export class ApiService {
     episodeId: number,
     draftId: string | null,
     file: File,
+    createIntent = false,
   ): Observable<HttpEvent<EpisodeTrailerVideoUploadResponse>> {
     const formData = new FormData();
     formData.append('file', file, file.name);
@@ -600,7 +602,10 @@ export class ApiService {
       `${environment.apiBaseUrl}/episodes/${episodeId}/trailer-video`,
       formData,
       {
-        headers: draftId ? new HttpHeaders({ 'X-Episode-Draft-Id': draftId }) : new HttpHeaders(),
+        headers: new HttpHeaders({
+          ...(draftId ? { 'X-Episode-Draft-Id': draftId } : {}),
+          ...(createIntent ? { 'X-Episode-Operation': 'create' } : {}),
+        }),
         observe: 'events',
         reportProgress: true,
       },
@@ -656,12 +661,12 @@ export class ApiService {
     );
   }
 
-  uploadEpisodeCover(episodeId: number, file: File): Observable<HttpEvent<Episode>> {
-    return this.uploadEpisodeFile(episodeId, file, 'cover');
+  uploadEpisodeCover(episodeId: number, file: File, createIntent = false): Observable<HttpEvent<Episode>> {
+    return this.uploadEpisodeFile(episodeId, file, 'cover', createIntent);
   }
 
-  uploadEpisodeCoverWebp(episodeId: number, file: File): Observable<HttpEvent<Episode>> {
-    return this.uploadEpisodeFile(episodeId, file, 'cover-webp');
+  uploadEpisodeCoverWebp(episodeId: number, file: File, createIntent = false): Observable<HttpEvent<Episode>> {
+    return this.uploadEpisodeFile(episodeId, file, 'cover-webp', createIntent);
   }
 
   private deleteEpisodeFile(episodeId: number, pathSuffix: string): Observable<Episode> {

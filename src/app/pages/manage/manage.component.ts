@@ -3114,6 +3114,7 @@ export class ManageComponent implements OnInit, OnDestroy {
         this.suggestedNextPubDate = this.computeSuggestedNextPubDate(episodes);
         this.suggestedNextEpisodeId = this.computeSuggestedNextEpisodeId(episodes);
         this.suggestedNextEpisodeNumber = this.computeSuggestedNextEpisodeNumber(episodes);
+        this.rebaseRestoredAddDraftIfEpisodeIdWasConsumed();
         this.scheduleAddEditorDefaults();
         this.currentPage = 1;
       },
@@ -3542,6 +3543,36 @@ export class ManageComponent implements OnInit, OnDestroy {
       ...this.addEditorState.formModel,
       episodeId: this.suggestedNextEpisodeId,
     };
+  }
+
+  private rebaseRestoredAddDraftIfEpisodeIdWasConsumed(): void {
+    const editor = this.addEditorState;
+    if (editor.editingEpisodeId !== null
+      || !this.episodes.some((episode) => episode.episodeId === editor.formModel.episodeId)) {
+      return;
+    }
+
+    editor.formModel = {
+      ...editor.formModel,
+      episodeId: this.suggestedNextEpisodeId,
+    };
+    editor.trailerVideoDraftId = null;
+    this.addDraftRestored = true;
+    this.persistFormDraft(editor);
+    this.successMessage = `The saved draft was moved to the available internal ID ${this.suggestedNextEpisodeId}.`;
+    this.apiService.reserveEpisodeDraft(this.suggestedNextEpisodeId).subscribe({
+      next: (reservation) => {
+        if (editor.formModel.episodeId !== reservation.episodeId) return;
+        editor.trailerVideoDraftId = reservation.draftId;
+        this.getTrailerVideoState(editor).draftId = reservation.draftId;
+        this.persistFormDraft(editor);
+        this.restoreEpisodeGenerationPolling(reservation.episodeId, editor);
+        this.restoreCurrentYoutubeTrailerJob(editor);
+      },
+      error: (error) => {
+        this.errorMessage = error?.error?.message ?? 'Could not reserve the corrected episode draft.';
+      },
+    });
   }
 
   private syncAddEditorEpisodeNumber(): void {
@@ -4042,7 +4073,12 @@ export class ManageComponent implements OnInit, OnDestroy {
     state.error = '';
     state.episodeId = episodeId;
     state.draftId = draftId;
-    state.subscription = this.apiService.uploadEpisodeTrailerVideo(episodeId, draftId, file).pipe(
+    state.subscription = this.apiService.uploadEpisodeTrailerVideo(
+      episodeId,
+      draftId,
+      file,
+      editor === this.addEditorState,
+    ).pipe(
       finalize(() => {
         if (state.generation === generation) {
           state.subscription = null;
@@ -4092,6 +4128,11 @@ export class ManageComponent implements OnInit, OnDestroy {
     if (!this.canUpload(editor)) {
       this.errorMessage = 'Enter a valid episode ID before uploading media files.';
       return;
+    }
+
+    if (editor === this.addEditorState
+      && this.episodes.some((episode) => episode.episodeId === editor.formModel.episodeId)) {
+      this.rebaseRestoredAddDraftIfEpisodeIdWasConsumed();
     }
 
     const episodeId = editor.formModel.episodeId;
@@ -4146,12 +4187,13 @@ export class ManageComponent implements OnInit, OnDestroy {
       editor.formModel.summaryError = '';
       editor.formModel.summaryProgress = 0;
       editor.formModel.summaryManuallyEdited = false;
+      editor.formModel.summary = '';
       this.successMessage = 'Audio upload started. Transcription will start as soon as the file is staged.';
     }
 
     this.uploadStates[kind] = { busy: true, deleting: false, dragOver: false, progress: 0 };
 
-    this.getUploadRequest(kind, episodeId, file)
+    this.getUploadRequest(editor, kind, episodeId, file)
       .pipe(finalize(() => {
         this.uploadStates[kind] = { ...this.uploadStates[kind], busy: false, dragOver: false };
       }))
@@ -4303,18 +4345,19 @@ export class ManageComponent implements OnInit, OnDestroy {
       });
   }
 
-  private getUploadRequest(kind: UploadKind, episodeId: number, file: File) {
+  private getUploadRequest(editor: EpisodeEditorState, kind: UploadKind, episodeId: number, file: File) {
+    const createIntent = editor === this.addEditorState;
     switch (kind) {
       case 'audio':
-        return this.apiService.uploadEpisodeAudio(episodeId, file);
+        return this.apiService.uploadEpisodeAudio(episodeId, file, createIntent);
       case 'trailer':
-        return this.apiService.uploadEpisodeTrailer(episodeId, file);
+        return this.apiService.uploadEpisodeTrailer(episodeId, file, createIntent);
       case 'trailerVideo':
         throw new Error('Trailer video uploads use the draft-aware upload flow.');
       case 'cover':
-        return this.apiService.uploadEpisodeCover(episodeId, file);
+        return this.apiService.uploadEpisodeCover(episodeId, file, createIntent);
       case 'coverLow':
-        return this.apiService.uploadEpisodeCoverWebp(episodeId, file);
+        return this.apiService.uploadEpisodeCoverWebp(episodeId, file, createIntent);
     }
   }
 
