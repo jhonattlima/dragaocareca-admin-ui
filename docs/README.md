@@ -2,15 +2,15 @@
 
 ## Production deployment
 
-The live admin web is one of the four application checkouts managed by
-`dragaocareca-deploy`. The VPS checkout is
-`/srv/dragaocareca/apps/dragaocareca-admin-ui`, pinned to an immutable commit
-in `/srv/dragaocareca/deploy/secrets/repositories.env`. Do not deploy by
-copying a local `dist/` directory or editing the VPS checkout manually.
+The Admin UI owns its image, blue/green Compose runtime, candidate smoke test,
+promotion, and rollback through `.github/workflows/admin-ui-release.yml` and
+`ops/`. It does not read `dragaocareca-deploy` checkouts or secrets and does not
+join the shared API/site/bot network. Its only infrastructure integration is
+the dedicated `dragaocareca_admin_ui_edge` Docker network, where the shared
+Caddy edge reaches the app-owned gateway alias `admin-ui`.
 
-After pushing a change, update the admin-web SHA through the deployment
-runbook. The Compose build recreates only the requested service and keeps the
-Caddy edge and application data outside this repository.
+Do not deploy by copying a local `dist/` directory or editing the VPS checkout
+manually. For pipeline operation and rollback, see [ops/README.md](../ops/README.md).
 
 This file remains the compressed compatibility index that older prompts and the repo’s AGENTS instructions can read first.
 

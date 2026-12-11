@@ -1,29 +1,61 @@
 name: dragaocareca-admin-ui
 
 services:
-  admin-ui:
-    image: ${ADMIN_UI_IMAGE:?Set an immutable Admin UI image digest}
+  admin-ui-blue:
+    image: ${ADMIN_UI_IMAGE_BLUE:-nginx:1.27-alpine}
     restart: unless-stopped
-    networks:
-      admin-ui:
-        aliases:
-          - ${ADMIN_UI_NETWORK_ALIAS:-admin-web-candidate}
-    ports:
-      - "127.0.0.1:${ADMIN_UI_HTTP_PORT:-18084}:80"
+    networks: [admin-ui-edge]
     healthcheck:
       test: ["CMD", "wget", "--spider", "--quiet", "http://127.0.0.1/"]
       interval: 10s
       timeout: 5s
       retries: 12
       start_period: 10s
-    mem_limit: 256m
-    cpus: 0.5
-    pids_limit: 128
+    mem_limit: 192m
+    cpus: 0.4
+    pids_limit: 96
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
+
+  admin-ui-green:
+    image: ${ADMIN_UI_IMAGE_GREEN:-nginx:1.27-alpine}
+    restart: unless-stopped
+    networks: [admin-ui-edge]
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "--quiet", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    mem_limit: 192m
+    cpus: 0.4
+    pids_limit: 96
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
+
+  admin-ui-gateway:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    volumes:
+      - ${ADMIN_UI_RUNTIME_DIR:-/srv/dragaocareca/admin-ui-standalone}/proxy.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      admin-ui-edge:
+        aliases: [admin-ui]
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "--quiet", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    mem_limit: 96m
+    cpus: 0.2
+    pids_limit: 64
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
 
 networks:
-  admin-ui:
-    name: ${ADMIN_UI_NETWORK_NAME:-dragaocareca_private}
-    external: true
+  admin-ui-edge:
+    name: ${ADMIN_UI_NETWORK_NAME:-dragaocareca_admin_ui_edge}

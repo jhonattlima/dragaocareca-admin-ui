@@ -90,7 +90,7 @@ jobs:
           chmod 600 "$RUNNER_TEMP/vps.key"; install -m 600 <(printf '%s\n' "$VPS_KNOWN_HOSTS") "$RUNNER_TEMP/known_hosts"
           ssh_args=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ConnectTimeout=20 -o ConnectionAttempts=3 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -i "$RUNNER_TEMP/vps.key")
           ssh "${ssh_args[@]}" "$VPS_USER@$VPS_HOST" 'mkdir -p /srv/dragaocareca/admin-ui-standalone'
-          scp "${ssh_args[@]}" ops/deploy-admin-ui-bluegreen.sh ops/docker-compose.admin-ui.yml "$VPS_USER@$VPS_HOST:/srv/dragaocareca/admin-ui-standalone/"
+          scp "${ssh_args[@]}" ops/deploy-admin-ui-bluegreen.sh ops/docker-compose.admin-ui.yml ops/admin-ui-proxy.conf.template "$VPS_USER@$VPS_HOST:/srv/dragaocareca/admin-ui-standalone/"
           { printf '%s\n' "$GHCR_TOKEN"; cat <<'REMOTE'
           set -Eeuo pipefail
           ROOT=/srv/dragaocareca/admin-ui-standalone
@@ -98,11 +98,14 @@ jobs:
           echo "$GHCR_TOKEN" | docker login ghcr.io --username github-actions --password-stdin >/dev/null
           docker pull "$IMAGE" >/dev/null
           DIGEST="$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE")"
-          test -f "$ROOT/ops.env" || { printf '%s\n' "ADMIN_UI_IMAGE=$DIGEST" "ADMIN_UI_HTTP_PORT=18084" "ADMIN_UI_NETWORK_NAME=dragaocareca_private" "ADMIN_UI_NETWORK_ALIAS=admin-web-candidate" "ADMIN_UI_LEGACY_CONTAINER=dragaocareca-admin-web-1" > "$ROOT/ops.env"; chmod 600 "$ROOT/ops.env"; }
-          sed -i "s#^ADMIN_UI_IMAGE=.*#ADMIN_UI_IMAGE=$DIGEST#" "$ROOT/ops.env"
-          sed -i 's/^ADMIN_UI_HTTP_PORT=.*/ADMIN_UI_HTTP_PORT=18084/' "$ROOT/ops.env"
+          test -f "$ROOT/ops.env" || { printf '%s\n' "ADMIN_UI_IMAGE_BLUE=nginx:1.27-alpine" "ADMIN_UI_IMAGE_GREEN=nginx:1.27-alpine" "ADMIN_UI_NETWORK_NAME=dragaocareca_admin_ui_edge" > "$ROOT/ops.env"; chmod 600 "$ROOT/ops.env"; }
+          grep -q '^ADMIN_UI_IMAGE_BLUE=' "$ROOT/ops.env" || printf '%s\n' 'ADMIN_UI_IMAGE_BLUE=nginx:1.27-alpine' >> "$ROOT/ops.env"
+          grep -q '^ADMIN_UI_IMAGE_GREEN=' "$ROOT/ops.env" || printf '%s\n' 'ADMIN_UI_IMAGE_GREEN=nginx:1.27-alpine' >> "$ROOT/ops.env"
+          sed -i 's/^ADMIN_UI_NETWORK_NAME=.*/ADMIN_UI_NETWORK_NAME=dragaocareca_admin_ui_edge/' "$ROOT/ops.env"
+          chmod 600 "$ROOT/ops.env"
+          test -f "$ROOT/proxy.conf" || cp "$ROOT/admin-ui-proxy.conf.template" "$ROOT/proxy.conf"
           chmod +x "$ROOT/deploy-admin-ui-bluegreen.sh"
-          ADMIN_UI_RUNTIME_DIR="$ROOT" "$ROOT/deploy-admin-ui-bluegreen.sh" --candidate
+          ADMIN_UI_RUNTIME_DIR="$ROOT" ADMIN_UI_CANDIDATE_IMAGE="$DIGEST" "$ROOT/deploy-admin-ui-bluegreen.sh" --candidate
           docker logout ghcr.io >/dev/null || true
           REMOTE
           } | ssh "${ssh_args[@]}" "$VPS_USER@$VPS_HOST" 'read -r GHCR_TOKEN; export GHCR_TOKEN GITHUB_REPOSITORY_OWNER=jhonattlima GITHUB_SHA=${{ github.sha }}; bash -s'
