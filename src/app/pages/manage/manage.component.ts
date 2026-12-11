@@ -1042,6 +1042,8 @@ export class ManageComponent implements OnInit, OnDestroy {
       case 'waveform_only':
         return candidate.captionReasonCode === 'captions_disabled'
           ? 'Waveform-only trailer. Captions are not included.'
+          : ['transcription_unavailable', 'transcript_unavailable'].includes(candidate.captionReasonCode ?? '')
+            ? 'Trailer transcript could not be processed. The waveform-only preview remains available; retry generation when ready.'
           : this.isTrailerCaptionFailure(candidate)
             ? 'Timed captions could not be generated. The waveform-only trailer preview remains available.'
             : 'Timed captions are unavailable for this trailer. You can still generate and preview the waveform-only version.';
@@ -1061,7 +1063,12 @@ export class ManageComponent implements OnInit, OnDestroy {
   }
 
   private isTrailerCaptionFailure(candidate: TrailerCandidateReviewStatus): boolean {
-    return ['alignment_failed', 'alignment_provenance_stale', 'alignment_coverage_insufficient', 'alignment_timing_invalid', 'quality_below_calibration', 'caption_render_failed'].includes(candidate.captionReasonCode ?? '');
+    return [
+      'alignment_failed', 'alignment_provenance_stale', 'alignment_coverage_insufficient',
+      'alignment_timing_invalid', 'quality_below_calibration', 'caption_render_failed',
+      'transcription_unavailable', 'transcript_unavailable', 'capacity_unavailable',
+      'quality_calibration_unavailable', 'model_unavailable', 'aligner_unavailable',
+    ].includes(candidate.captionReasonCode ?? '');
   }
 
   getTrailerTranscriptStatusLabel(candidate: TrailerCandidateReviewStatus): string {
