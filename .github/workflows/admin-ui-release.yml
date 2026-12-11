@@ -105,7 +105,11 @@ jobs:
     environment: production
     steps:
       - name: Validate candidate
-        env: { VPS_HOST: ${{ secrets.VPS_HOST }}, VPS_USER: ${{ secrets.VPS_USER }}, VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}, VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }} }
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           set -Eeuo pipefail
           printf '%s' "$VPS_SSH_KEY" | base64 --decode > "$RUNNER_TEMP/vps.key" 2>/dev/null || printf '%s\n' "$VPS_SSH_KEY" > "$RUNNER_TEMP/vps.key"; chmod 600 "$RUNNER_TEMP/vps.key"; printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"; chmod 600 "$RUNNER_TEMP/known_hosts"
@@ -118,7 +122,11 @@ jobs:
     environment: production
     steps:
       - name: Promote candidate
-        env: { VPS_HOST: ${{ secrets.VPS_HOST }}, VPS_USER: ${{ secrets.VPS_USER }}, VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}, VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }} }
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           set -Eeuo pipefail
           printf '%s' "$VPS_SSH_KEY" | base64 --decode > "$RUNNER_TEMP/vps.key" 2>/dev/null || printf '%s\n' "$VPS_SSH_KEY" > "$RUNNER_TEMP/vps.key"; chmod 600 "$RUNNER_TEMP/vps.key"; printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"; chmod 600 "$RUNNER_TEMP/known_hosts"
