@@ -1,0 +1,125 @@
+name: Admin UI CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'angular.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig*.json'
+      - 'Dockerfile'
+      - 'ops/**'
+      - '.github/workflows/admin-ui-release.yml'
+  workflow_dispatch:
+
+permissions: {}
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository_owner }}/dragaocareca-admin-ui
+
+jobs:
+  test:
+    name: Test and build Admin UI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npm run build -- --configuration=production
+
+  publish:
+    name: Publish immutable Admin UI image
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with: { registry: ghcr.io, username: ${{ github.actor }}, password: ${{ secrets.GITHUB_TOKEN }} }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          build-args: NG_CONFIGURATION=production
+          cache-from: type=gha,scope=admin-ui
+          cache-to: type=gha,mode=max,scope=admin-ui
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+  deploy-admin-ui:
+    name: Deploy Admin UI candidate
+    needs: publish
+    runs-on: ubuntu-latest
+    environment: production
+    permissions: { contents: read, packages: read }
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30af803 # v6
+      - name: Start candidate
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          if [[ "$VPS_SSH_KEY" == *"BEGIN "* ]]; then printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > "$RUNNER_TEMP/vps.key"; else printf '%s' "$VPS_SSH_KEY" | base64 --decode > "$RUNNER_TEMP/vps.key"; fi
+          chmod 600 "$RUNNER_TEMP/vps.key"; install -m 600 <(printf '%s\n' "$VPS_KNOWN_HOSTS") "$RUNNER_TEMP/known_hosts"
+          ssh_args=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ConnectTimeout=20 -o ConnectionAttempts=3 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -i "$RUNNER_TEMP/vps.key")
+          ssh "${ssh_args[@]}" "$VPS_USER@$VPS_HOST" 'mkdir -p /srv/dragaocareca/admin-ui-standalone'
+          scp "${ssh_args[@]}" ops/deploy-admin-ui-bluegreen.sh ops/docker-compose.admin-ui.yml "$VPS_USER@$VPS_HOST:/srv/dragaocareca/admin-ui-standalone/"
+          { printf '%s\n' "$GHCR_TOKEN"; cat <<'REMOTE'
+          set -Eeuo pipefail
+          ROOT=/srv/dragaocareca/admin-ui-standalone
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER}/dragaocareca-admin-ui:${GITHUB_SHA}"
+          echo "$GHCR_TOKEN" | docker login ghcr.io --username github-actions --password-stdin >/dev/null
+          docker pull "$IMAGE" >/dev/null
+          DIGEST="$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE")"
+          test -f "$ROOT/ops.env" || { printf '%s\n' "ADMIN_UI_IMAGE=$DIGEST" "ADMIN_UI_HTTP_PORT=18080" "ADMIN_UI_NETWORK_NAME=dragaocareca_private" "ADMIN_UI_NETWORK_ALIAS=admin-web-candidate" "ADMIN_UI_LEGACY_CONTAINER=dragaocareca-admin-web-1" > "$ROOT/ops.env"; chmod 600 "$ROOT/ops.env"; }
+          sed -i "s#^ADMIN_UI_IMAGE=.*#ADMIN_UI_IMAGE=$DIGEST#" "$ROOT/ops.env"
+          chmod +x "$ROOT/deploy-admin-ui-bluegreen.sh"
+          ADMIN_UI_RUNTIME_DIR="$ROOT" "$ROOT/deploy-admin-ui-bluegreen.sh" --candidate
+          docker logout ghcr.io >/dev/null || true
+          REMOTE
+          } | ssh "${ssh_args[@]}" "$VPS_USER@$VPS_HOST" 'read -r GHCR_TOKEN; export GHCR_TOKEN GITHUB_REPOSITORY_OWNER=jhonattlima GITHUB_SHA=${{ github.sha }}; bash -s'
+
+  smoke-admin-ui-candidate:
+    name: Smoke test VPS candidate - Admin UI
+    needs: deploy-admin-ui
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Validate candidate
+        env: { VPS_HOST: ${{ secrets.VPS_HOST }}, VPS_USER: ${{ secrets.VPS_USER }}, VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}, VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }} }
+        run: |
+          set -Eeuo pipefail
+          printf '%s' "$VPS_SSH_KEY" | base64 --decode > "$RUNNER_TEMP/vps.key" 2>/dev/null || printf '%s\n' "$VPS_SSH_KEY" > "$RUNNER_TEMP/vps.key"; chmod 600 "$RUNNER_TEMP/vps.key"; printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"; chmod 600 "$RUNNER_TEMP/known_hosts"
+          ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ConnectTimeout=20 -o ConnectionAttempts=3 -i "$RUNNER_TEMP/vps.key" "$VPS_USER@$VPS_HOST" 'ADMIN_UI_RUNTIME_DIR=/srv/dragaocareca/admin-ui-standalone bash /srv/dragaocareca/admin-ui-standalone/deploy-admin-ui-bluegreen.sh --smoke'
+
+  promote-admin-ui:
+    name: Promote Admin UI candidate
+    needs: smoke-admin-ui-candidate
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Promote candidate
+        env: { VPS_HOST: ${{ secrets.VPS_HOST }}, VPS_USER: ${{ secrets.VPS_USER }}, VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}, VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }} }
+        run: |
+          set -Eeuo pipefail
+          printf '%s' "$VPS_SSH_KEY" | base64 --decode > "$RUNNER_TEMP/vps.key" 2>/dev/null || printf '%s\n' "$VPS_SSH_KEY" > "$RUNNER_TEMP/vps.key"; chmod 600 "$RUNNER_TEMP/vps.key"; printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"; chmod 600 "$RUNNER_TEMP/known_hosts"
+          ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ConnectTimeout=20 -o ConnectionAttempts=3 -i "$RUNNER_TEMP/vps.key" "$VPS_USER@$VPS_HOST" 'ADMIN_UI_RUNTIME_DIR=/srv/dragaocareca/admin-ui-standalone bash /srv/dragaocareca/admin-ui-standalone/deploy-admin-ui-bluegreen.sh --promote'

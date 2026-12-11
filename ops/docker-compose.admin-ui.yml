@@ -1,0 +1,28 @@
+name: dragaocareca-admin-ui
+
+services:
+  admin-ui:
+    image: ${ADMIN_UI_IMAGE:?Set an immutable Admin UI image digest}
+    restart: unless-stopped
+    networks:
+      admin-ui:
+        aliases:
+          - ${ADMIN_UI_NETWORK_ALIAS:-admin-web-candidate}
+    ports:
+      - "${ADMIN_UI_HTTP_PORT:-18080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "--quiet", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+
+networks:
+  admin-ui:
+    name: ${ADMIN_UI_NETWORK_NAME:-dragaocareca_private}
+    external: true
