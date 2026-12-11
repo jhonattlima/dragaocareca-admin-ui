@@ -98,8 +98,9 @@ jobs:
           echo "$GHCR_TOKEN" | docker login ghcr.io --username github-actions --password-stdin >/dev/null
           docker pull "$IMAGE" >/dev/null
           DIGEST="$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE")"
-          test -f "$ROOT/ops.env" || { printf '%s\n' "ADMIN_UI_IMAGE=$DIGEST" "ADMIN_UI_HTTP_PORT=18080" "ADMIN_UI_NETWORK_NAME=dragaocareca_private" "ADMIN_UI_NETWORK_ALIAS=admin-web-candidate" "ADMIN_UI_LEGACY_CONTAINER=dragaocareca-admin-web-1" > "$ROOT/ops.env"; chmod 600 "$ROOT/ops.env"; }
+          test -f "$ROOT/ops.env" || { printf '%s\n' "ADMIN_UI_IMAGE=$DIGEST" "ADMIN_UI_HTTP_PORT=18084" "ADMIN_UI_NETWORK_NAME=dragaocareca_private" "ADMIN_UI_NETWORK_ALIAS=admin-web-candidate" "ADMIN_UI_LEGACY_CONTAINER=dragaocareca-admin-web-1" > "$ROOT/ops.env"; chmod 600 "$ROOT/ops.env"; }
           sed -i "s#^ADMIN_UI_IMAGE=.*#ADMIN_UI_IMAGE=$DIGEST#" "$ROOT/ops.env"
+          sed -i 's/^ADMIN_UI_HTTP_PORT=.*/ADMIN_UI_HTTP_PORT=18084/' "$ROOT/ops.env"
           chmod +x "$ROOT/deploy-admin-ui-bluegreen.sh"
           ADMIN_UI_RUNTIME_DIR="$ROOT" "$ROOT/deploy-admin-ui-bluegreen.sh" --candidate
           docker logout ghcr.io >/dev/null || true

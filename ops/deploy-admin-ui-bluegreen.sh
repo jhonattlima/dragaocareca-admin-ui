@@ -3,7 +3,7 @@ set -Eeuo pipefail
 ROOT="${ADMIN_UI_RUNTIME_DIR:-/srv/dragaocareca/admin-ui-standalone}"
 COMPOSE=(docker compose --project-name dragaocareca-admin-ui --env-file "$ROOT/ops.env" -f "$ROOT/docker-compose.admin-ui.yml")
 LEGACY="${ADMIN_UI_LEGACY_CONTAINER:-dragaocareca-admin-web-1}"
-url="http://127.0.0.1:${ADMIN_UI_HTTP_PORT:-18080}/"
+url="http://127.0.0.1:${ADMIN_UI_HTTP_PORT:-18084}/"
 check() { curl --fail --silent --show-error --max-time 10 "$url" >/dev/null; }
 case "${1:-}" in
   --candidate)
