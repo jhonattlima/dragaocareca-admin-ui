@@ -2487,6 +2487,19 @@ export class ManageComponent implements OnInit, OnDestroy {
     return definition.displayName(editor.formModel.episodeId || this.suggestedNextEpisodeId);
   }
 
+  getUploadPreviewUrl(editor: EpisodeEditorState, kind: UploadKind): string | null {
+    if (!editor.editingEpisodeId || (kind !== 'cover' && kind !== 'coverLow')) return null;
+    const fileName = kind === 'cover' ? editor.formModel.coverFileName : editor.formModel.coverLowFileName;
+    if (!fileName?.trim()) return null;
+
+    const relativePath = fileName.replace(/\\/g, '/').replace(/^\/+/, '');
+    const segments = relativePath.split('/');
+    if (segments.some((segment) => !segment || segment === '.' || segment === '..')) return null;
+
+    const apiOrigin = new URL(environment.apiBaseUrl, window.location.origin).origin;
+    return `${apiOrigin}/media/${segments.map((segment) => encodeURIComponent(segment)).join('/')}`;
+  }
+
   canUpload(editor: EpisodeEditorState): boolean {
     return Number.isInteger(editor.formModel.episodeId) && editor.formModel.episodeId > 0;
   }

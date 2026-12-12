@@ -363,6 +363,26 @@ button[disabled] {
   min-width: 136px;
 }
 
+.upload-current-badge {
+  background: rgba(47, 95, 127, 0.1);
+  border-radius: 999px;
+  color: var(--dc-accent, #2f5f7f);
+  font-size: 0.75rem;
+  font-weight: 700;
+  margin-top: 0.35rem;
+  padding: 0.2rem 0.6rem;
+}
+
+.upload-image-preview {
+  border: 1px solid rgba(52, 60, 73, 0.2);
+  border-radius: 0.4rem;
+  display: block;
+  height: 96px;
+  margin: 0.5rem auto 0;
+  object-fit: contain;
+  width: 96px;
+}
+
 .file-card small {
   font-weight: 400;
   color: var(--dc-muted);

@@ -20,6 +20,16 @@
           <div class="upload-title">{{ upload.label }}</div>
           <div class="upload-filename">{{ controller.getUploadFilename(editor, upload.kind) }}</div>
           <small>{{ upload.description }}</small>
+          <span *ngIf="editor.editingEpisodeId && controller.hasUploadedFile(editor, upload.kind)" class="upload-current-badge">Current file</span>
+          <img
+            *ngIf="controller.getUploadPreviewUrl(editor, upload.kind) as previewUrl"
+            class="upload-image-preview"
+            [src]="previewUrl"
+            [alt]="upload.label + ' preview'"
+            loading="lazy">
+          <small *ngIf="editor.editingEpisodeId" class="d-block mt-1 text-muted">
+            Selecting a file stages a replacement for only this item. Click Update Episode to finish; the other files stay unchanged.
+          </small>
           <div class="trailer-actions" *ngIf="upload.kind === 'trailerVideo'; else standardUploadAction">
             <button
               class="btn btn-sm btn-outline-secondary trailer-action"
@@ -51,7 +61,7 @@
               type="button"
               [disabled]="controller.isSaveTransactionInFlight(editor) || controller.isUploadBusy(upload.kind)"
               (click)="fileInput.click()">
-              {{ controller.isUploadBusy(upload.kind) ? 'Uploading...' : 'Choose or drop file' }}
+              {{ controller.isUploadBusy(upload.kind) ? 'Uploading...' : (controller.hasUploadedFile(editor, upload.kind) ? 'Replace this file' : 'Choose file') }}
             </button>
           </ng-template>
           <small *ngIf="upload.kind === 'trailerVideo' && !controller.canGenerateTrailer(editor)" class="d-block mt-1 text-muted">
