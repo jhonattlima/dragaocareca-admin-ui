@@ -64,6 +64,45 @@ wait_gateway() {
   "${COMPOSE[@]}" logs --tail=100 admin-ui-gateway >&2
   return 1
 }
+cleanup_obsolete() {
+  local active old threshold available service container_id image_id active_container_id active_image_id
+  [[ ! -f "$CANDIDATE_FILE" ]] || { echo 'Admin UI candidate is still staged; refusing cleanup' >&2; return 1; }
+  [[ -f "$ACTIVE_FILE" ]] || { echo 'No active Admin UI slot is recorded; skipping cleanup' >&2; return 0; }
+  active="$(<"$ACTIVE_FILE")"
+  is_color "$active" || { echo "Invalid active Admin UI color: $active" >&2; return 1; }
+  wait_gateway "$active" || { echo 'Admin UI gateway does not serve the recorded active slot; refusing cleanup' >&2; return 1; }
+  [[ -f "$ROOT/previous-color" ]] || { echo 'No previous Admin UI slot is recorded; skipping cleanup' >&2; return 0; }
+  old="$(<"$ROOT/previous-color")"
+  is_color "$old" || { echo "Previous Admin UI slot is not an app-owned color: $old; skipping cleanup"; return 0; }
+  [[ "$old" != "$active" ]] || { echo 'Previous slot matches active slot; refusing cleanup' >&2; return 1; }
+  threshold="${ADMIN_UI_CLEANUP_BELOW_BYTES:-5368709120}"
+  [[ "$threshold" =~ ^[0-9]+$ ]] || { echo 'ADMIN_UI_CLEANUP_BELOW_BYTES must be an integer byte count' >&2; return 1; }
+  available="$(df -PB1 "$ROOT" | awk 'NR == 2 { print $4 }')"
+  [[ "$available" =~ ^[0-9]+$ ]] || { echo "Could not determine free disk space at $ROOT" >&2; return 1; }
+  if (( available >= threshold )); then
+    echo "Admin UI cleanup: skipped; ${available} bytes free (threshold ${threshold})"
+    return 0
+  fi
+  service="$(service_for "$old")"
+  container_id="$("${COMPOSE[@]}" ps -q "$service" | head -n 1)"
+  if [[ -z "$container_id" ]]; then
+    echo "Admin UI cleanup: obsolete slot $old is already absent"
+    rm -f "$ROOT/previous-color"
+    return 0
+  fi
+  image_id="$(docker inspect --format '{{.Image}}' "$container_id")"
+  if [[ "$(docker inspect --format '{{.State.Running}}' "$container_id")" == true ]]; then docker stop "$container_id" >/dev/null; fi
+  docker rm "$container_id" >/dev/null
+  rm -f "$ROOT/previous-color"
+  echo "Admin UI cleanup: removed obsolete slot $old without deleting persistent data"
+  active_container_id="$("${COMPOSE[@]}" ps -q "$(service_for "$active")" | head -n 1)"
+  active_image_id="$(docker inspect --format '{{.Image}}' "$active_container_id")"
+  if [[ "$image_id" != "$active_image_id" && -z "$(docker ps -aq --filter "ancestor=$image_id")" ]]; then
+    docker image rm "$image_id" >/dev/null 2>&1 || echo 'Admin UI cleanup: old image retained because Docker still references it'
+  else
+    echo 'Admin UI cleanup: old image retained because it is shared with the active release or another container'
+  fi
+}
 
 case "${1:-}" in
   --candidate)
@@ -119,7 +158,7 @@ case "${1:-}" in
     rm -f "$CANDIDATE_FILE"
     ;;
   --rollback)
-    [[ -f "$ROOT/previous-color" ]] || { echo 'No previous Admin UI color is available' >&2; exit 1; }
+    [[ -f "$ROOT/previous-color" ]] || { echo 'No previous Admin UI color is available; it may have been retired after a successful low-disk release' >&2; exit 1; }
     previous="$(<"$ROOT/previous-color")"
     active="$(<"$ACTIVE_FILE")"
     is_color "$previous" && is_color "$active" || { echo 'Invalid Admin UI rollback markers' >&2; exit 1; }
@@ -131,5 +170,8 @@ case "${1:-}" in
     printf '%s\n' "$previous" > "$ACTIVE_FILE.tmp"
     mv "$ACTIVE_FILE.tmp" "$ACTIVE_FILE"
     ;;
-  *) echo "usage: $0 --candidate|--smoke|--promote|--rollback" >&2; exit 64 ;;
+  --cleanup-obsolete)
+    cleanup_obsolete
+    ;;
+  *) echo "usage: $0 --candidate|--smoke|--promote|--rollback|--cleanup-obsolete" >&2; exit 64 ;;
 esac

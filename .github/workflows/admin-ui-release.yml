@@ -145,3 +145,17 @@ jobs:
           source ops/retry-ssh-transport.sh
           printf '%s' "$VPS_SSH_KEY" | base64 --decode > "$RUNNER_TEMP/vps.key" 2>/dev/null || printf '%s\n' "$VPS_SSH_KEY" > "$RUNNER_TEMP/vps.key"; chmod 600 "$RUNNER_TEMP/vps.key"; printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"; chmod 600 "$RUNNER_TEMP/known_hosts"
           retry_ssh_transport ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ConnectTimeout=15 -o ConnectionAttempts=1 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -i "$RUNNER_TEMP/vps.key" "$VPS_USER@$VPS_HOST" 'ADMIN_UI_RUNTIME_DIR=/srv/dragaocareca/admin-ui-standalone bash /srv/dragaocareca/admin-ui-standalone/deploy-admin-ui-bluegreen.sh --promote'
+
+      - name: Free space by removing the obsolete Admin UI slot when disk is low
+        if: success()
+        continue-on-error: true
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -Eeuo pipefail
+          source ops/retry-ssh-transport.sh
+          printf '%s' "$VPS_SSH_KEY" | base64 --decode > "$RUNNER_TEMP/vps.key" 2>/dev/null || printf '%s\n' "$VPS_SSH_KEY" > "$RUNNER_TEMP/vps.key"; chmod 600 "$RUNNER_TEMP/vps.key"; printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"; chmod 600 "$RUNNER_TEMP/known_hosts"
+          retry_ssh_transport ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ConnectTimeout=15 -o ConnectionAttempts=1 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -i "$RUNNER_TEMP/vps.key" "$VPS_USER@$VPS_HOST" 'ADMIN_UI_RUNTIME_DIR=/srv/dragaocareca/admin-ui-standalone bash /srv/dragaocareca/admin-ui-standalone/deploy-admin-ui-bluegreen.sh --cleanup-obsolete'

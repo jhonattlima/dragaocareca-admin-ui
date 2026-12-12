@@ -28,3 +28,10 @@ connection dropped before GitHub received the result. Production releases are
 serialized so two runs cannot consume or replace each other's candidate. The
 candidate deploy, smoke test, and route switch run as ordered steps on one
 GitHub runner; this avoids changing egress IP between those VPS connections.
+
+After a successful route switch, the workflow checks free disk space. Below
+5 GiB it confirms the gateway still serves the active color, then removes the
+previous UI container and its image only when no other container references
+that image. Cleanup does not use `docker volume prune` or remove runtime files.
+This retires immediate container rollback; redeploy the prior immutable image
+to restore it. Cleanup is best-effort and cannot undo a successful promotion.
