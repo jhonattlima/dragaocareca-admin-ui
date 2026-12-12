@@ -6,7 +6,12 @@ export ADMIN_UI_RUNTIME_DIR="$ROOT"
 COMPOSE=(docker compose --project-name dragaocareca-admin-ui --env-file "$ROOT/ops.env" -f "$ROOT/docker-compose.admin-ui.yml")
 ACTIVE_FILE="$ROOT/active-color"
 CANDIDATE_FILE="$ROOT/candidate-color"
-PROXY_CONFIG="$ROOT/proxy.conf"
+PROXY_CONFIG_DIR="$ROOT/nginx-conf"
+PROXY_CONFIG="$PROXY_CONFIG_DIR/default.conf"
+mkdir -p "$PROXY_CONFIG_DIR"
+if [[ ! -f "$PROXY_CONFIG" ]]; then
+  cp "$ROOT/admin-ui-proxy.conf.template" "$PROXY_CONFIG"
+fi
 
 service_for() { printf 'admin-ui-%s' "$1"; }
 image_key_for() { printf 'ADMIN_UI_IMAGE_%s' "${1^^}"; }
@@ -39,11 +44,23 @@ wait_candidate() {
   "${COMPOSE[@]}" logs --tail=100 "$service" >&2
   return 1
 }
+bundle_for() {
+  local service="$1"
+  "${COMPOSE[@]}" exec -T "$service" sh -c 'wget -qO- http://127.0.0.1/ | grep -oE "main\\.[a-f0-9]+\\.js" | head -n 1'
+}
 wait_gateway() {
+  local expected_color="$1" expected_bundle actual_bundle
+  expected_bundle="$(bundle_for "$(service_for "$expected_color")")"
+  [[ -n "$expected_bundle" ]] || { echo "Could not determine the expected Admin UI bundle for $expected_color" >&2; return 1; }
   for _ in $(seq 1 30); do
-    if "${COMPOSE[@]}" exec -T admin-ui-gateway wget --spider --quiet http://127.0.0.1/; then return 0; fi
+    actual_bundle="$(bundle_for admin-ui-gateway 2>/dev/null || true)"
+    if [[ "$actual_bundle" == "$expected_bundle" ]]; then
+      printf 'Admin UI gateway serves %s from %s\n' "$actual_bundle" "$expected_color"
+      return 0
+    fi
     sleep 2
   done
+  printf 'Admin UI gateway serves %s; expected %s from %s\n' "${actual_bundle:-<no bundle>}" "$expected_bundle" "$expected_color" >&2
   "${COMPOSE[@]}" logs --tail=100 admin-ui-gateway >&2
   return 1
 }
@@ -80,11 +97,12 @@ case "${1:-}" in
     "${COMPOSE[@]}" up -d admin-ui-gateway
     "${COMPOSE[@]}" exec -T admin-ui-gateway nginx -t
     "${COMPOSE[@]}" exec -T admin-ui-gateway nginx -s reload
-    if ! wait_gateway; then
+    if ! wait_gateway "$candidate"; then
       if [[ -n "$old" ]]; then
         write_proxy_config "$old"
         "${COMPOSE[@]}" exec -T admin-ui-gateway nginx -t
         "${COMPOSE[@]}" exec -T admin-ui-gateway nginx -s reload
+        wait_gateway "$old"
       fi
       exit 1
     fi
@@ -101,7 +119,7 @@ case "${1:-}" in
     write_proxy_config "$previous"
     "${COMPOSE[@]}" exec -T admin-ui-gateway nginx -t
     "${COMPOSE[@]}" exec -T admin-ui-gateway nginx -s reload
-    wait_gateway
+    wait_gateway "$previous"
     printf '%s\n' "$active" > "$ROOT/previous-color"
     printf '%s\n' "$previous" > "$ACTIVE_FILE.tmp"
     mv "$ACTIVE_FILE.tmp" "$ACTIVE_FILE"

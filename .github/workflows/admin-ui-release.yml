@@ -103,7 +103,8 @@ jobs:
           grep -q '^ADMIN_UI_IMAGE_GREEN=' "$ROOT/ops.env" || printf '%s\n' 'ADMIN_UI_IMAGE_GREEN=nginx:1.27-alpine' >> "$ROOT/ops.env"
           sed -i 's/^ADMIN_UI_NETWORK_NAME=.*/ADMIN_UI_NETWORK_NAME=dragaocareca_admin_ui_edge/' "$ROOT/ops.env"
           chmod 600 "$ROOT/ops.env"
-          test -f "$ROOT/proxy.conf" || cp "$ROOT/admin-ui-proxy.conf.template" "$ROOT/proxy.conf"
+          mkdir -p "$ROOT/nginx-conf"
+          test -f "$ROOT/nginx-conf/default.conf" || cp "$ROOT/admin-ui-proxy.conf.template" "$ROOT/nginx-conf/default.conf"
           chmod +x "$ROOT/deploy-admin-ui-bluegreen.sh"
           ADMIN_UI_RUNTIME_DIR="$ROOT" ADMIN_UI_CANDIDATE_IMAGE="$DIGEST" "$ROOT/deploy-admin-ui-bluegreen.sh" --candidate
           docker logout ghcr.io >/dev/null || true
