@@ -264,6 +264,7 @@ export class ManageComponent implements OnInit, OnDestroy {
   private transcriptionClockTimer: number | null = null;
   private formDraftCacheTimer: number | null = null;
   private addDraftRestored = false;
+  addDraftExpired = false;
   transcriptionClockTick = Date.now();
   private readonly structuredEntrySuggestionCache: Record<'guests' | 'musicCredits', StructuredEntrySuggestion[]> = {
     guests: [],
@@ -3159,6 +3160,7 @@ export class ManageComponent implements OnInit, OnDestroy {
   }
 
   private readonly formDraftStoragePrefix = 'dragaocareca.admin.form-draft.v1';
+  private readonly addFormDraftMaxAgeMs = 3 * 24 * 60 * 60 * 1000;
 
   private formDraftStorageKey(editor: EpisodeEditorState): string {
     return `${this.formDraftStoragePrefix}.${editor === this.addEditorState ? 'add' : 'episodes'}`;
@@ -3171,10 +3173,13 @@ export class ManageComponent implements OnInit, OnDestroy {
 
   private persistFormDraft(editor: EpisodeEditorState): void {
     try {
+      const storageKey = this.formDraftStorageKey(editor);
       if (!this.hasMeaningfulDraft(editor)) {
-        window.localStorage.removeItem(this.formDraftStorageKey(editor));
+        window.localStorage.removeItem(storageKey);
         return;
       }
+      const previousSnapshot = JSON.parse(window.localStorage.getItem(storageKey) ?? '{}') as { createdAt?: number; savedAt?: number };
+      const createdAt = Number(previousSnapshot.createdAt ?? previousSnapshot.savedAt);
       const snapshot = {
         formModel: editor.formModel,
         selectedMembers: editor.selectedMembers,
@@ -3182,9 +3187,10 @@ export class ManageComponent implements OnInit, OnDestroy {
         editingEpisodeId: editor.editingEpisodeId,
         trailerVideoDraftId: editor.trailerVideoDraftId ?? null,
         instagramHashtagsManuallyEdited: editor.instagramHashtagsManuallyEdited ?? false,
+        createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
         savedAt: Date.now(),
       };
-      window.localStorage.setItem(this.formDraftStorageKey(editor), JSON.stringify(snapshot));
+      window.localStorage.setItem(storageKey, JSON.stringify(snapshot));
     } catch {
       // Storage may be unavailable or full; the in-memory form remains usable.
     }
@@ -3223,9 +3229,18 @@ export class ManageComponent implements OnInit, OnDestroy {
 
   private restoreFormDraft(editor: EpisodeEditorState, expectedEpisodeId?: number): void {
     try {
-      const raw = window.localStorage.getItem(this.formDraftStorageKey(editor));
+      const storageKey = this.formDraftStorageKey(editor);
+      const raw = window.localStorage.getItem(storageKey);
       if (!raw) return;
-      const snapshot = JSON.parse(raw) as Partial<EpisodeEditorState> & { savedAt?: number };
+      const snapshot = JSON.parse(raw) as Partial<EpisodeEditorState> & { createdAt?: number; savedAt?: number };
+      if (editor === this.addEditorState) {
+        const createdAt = Number(snapshot.createdAt ?? snapshot.savedAt);
+        if (!Number.isFinite(createdAt) || Date.now() - createdAt > this.addFormDraftMaxAgeMs) {
+          window.localStorage.removeItem(storageKey);
+          this.addDraftExpired = true;
+          return;
+        }
+      }
       if (!snapshot.formModel || (expectedEpisodeId !== undefined && snapshot.editingEpisodeId !== expectedEpisodeId)) return;
       editor.formModel = { ...editor.formModel, ...snapshot.formModel };
       editor.selectedMembers = Array.isArray(snapshot.selectedMembers) ? snapshot.selectedMembers : editor.selectedMembers;
@@ -3234,6 +3249,14 @@ export class ManageComponent implements OnInit, OnDestroy {
       editor.trailerVideoDraftId = snapshot.trailerVideoDraftId ?? editor.trailerVideoDraftId;
       editor.instagramHashtagsManuallyEdited = snapshot.instagramHashtagsManuallyEdited ?? editor.instagramHashtagsManuallyEdited;
     } catch {
+      if (editor === this.addEditorState) {
+        try {
+          window.localStorage.removeItem(this.formDraftStorageKey(editor));
+        } catch {
+          // Ignore storage failures.
+        }
+        this.addDraftExpired = true;
+      }
       // Ignore malformed or unavailable drafts and keep the server/default state.
     }
   }

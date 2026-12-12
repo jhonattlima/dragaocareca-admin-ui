@@ -6,6 +6,9 @@
 
   <ng-container *ngIf="addTabActive">
     <div class="section-block manage-form-block">
+      <div *ngIf="addDraftExpired" class="alert alert-info" role="status">
+        The saved Add Episode draft was cleared because it was more than 3 days old. The form is ready for a new episode.
+      </div>
       <app-episode-form class="manage-youtube-lifecycle-shell" [controller]="self" [editor]="addEditorState" [compact]="false"></app-episode-form>
     </div>
   </ng-container>
