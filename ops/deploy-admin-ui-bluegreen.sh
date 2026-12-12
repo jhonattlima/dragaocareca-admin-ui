@@ -86,7 +86,14 @@ case "${1:-}" in
     wait_candidate "$candidate"
     ;;
   --promote)
-    [[ -f "$CANDIDATE_FILE" ]] || { echo 'No Admin UI candidate is staged' >&2; exit 1; }
+    if [[ ! -f "$CANDIDATE_FILE" ]]; then
+      active=""
+      [[ -f "$ACTIVE_FILE" ]] && active="$(<"$ACTIVE_FILE")"
+      is_color "$active" || { echo 'No Admin UI candidate is staged' >&2; exit 1; }
+      wait_gateway "$active"
+      printf 'Admin UI candidate was already promoted to %s.\n' "$active"
+      exit 0
+    fi
     candidate="$(<"$CANDIDATE_FILE")"
     is_color "$candidate" || { echo 'Invalid Admin UI candidate marker' >&2; exit 1; }
     old=""
