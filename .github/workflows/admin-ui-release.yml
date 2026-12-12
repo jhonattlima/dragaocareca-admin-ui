@@ -73,7 +73,7 @@ jobs:
           push-to-registry: true
 
   deploy-admin-ui:
-    name: Deploy Admin UI candidate
+    name: Deploy, smoke-test, and promote Admin UI
     needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -122,15 +122,7 @@ jobs:
           SSH_RETRY_STDIN_FILE="$payload" retry_ssh_transport ssh "${ssh_args[@]}" "$VPS_USER@$VPS_HOST" 'read -r GHCR_TOKEN; export GHCR_TOKEN GITHUB_REPOSITORY_OWNER=jhonattlima GITHUB_SHA=${{ github.sha }}; bash -s'
           rm -f "$payload"
 
-  smoke-admin-ui-candidate:
-    name: Smoke test VPS candidate - Admin UI
-    needs: deploy-admin-ui
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment: production
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: Validate candidate
+      - name: Smoke test candidate
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -142,15 +134,7 @@ jobs:
           printf '%s' "$VPS_SSH_KEY" | base64 --decode > "$RUNNER_TEMP/vps.key" 2>/dev/null || printf '%s\n' "$VPS_SSH_KEY" > "$RUNNER_TEMP/vps.key"; chmod 600 "$RUNNER_TEMP/vps.key"; printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"; chmod 600 "$RUNNER_TEMP/known_hosts"
           retry_ssh_transport ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ConnectTimeout=15 -o ConnectionAttempts=1 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -i "$RUNNER_TEMP/vps.key" "$VPS_USER@$VPS_HOST" 'ADMIN_UI_RUNTIME_DIR=/srv/dragaocareca/admin-ui-standalone bash /srv/dragaocareca/admin-ui-standalone/deploy-admin-ui-bluegreen.sh --smoke'
 
-  promote-admin-ui:
-    name: Promote Admin UI candidate
-    needs: smoke-admin-ui-candidate
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment: production
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: Promote candidate
+      - name: Switch route to candidate
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
