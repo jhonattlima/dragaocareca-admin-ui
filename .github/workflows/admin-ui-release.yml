@@ -19,6 +19,10 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository_owner }}/dragaocareca-admin-ui
 
+concurrency:
+  group: admin-ui-production-release
+  cancel-in-progress: false
+
 jobs:
   test:
     name: Test and build Admin UI
@@ -32,6 +36,7 @@ jobs:
         with:
           node-version: 20
           cache: npm
+      - run: bash ops/test-retry-ssh-transport.sh
       - run: npm ci
       - run: npm run build -- --configuration=production
 
@@ -71,6 +76,7 @@ jobs:
     name: Deploy Admin UI candidate
     needs: publish
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment: production
     permissions:
       contents: read
@@ -88,9 +94,11 @@ jobs:
           set -Eeuo pipefail
           if [[ "$VPS_SSH_KEY" == *"BEGIN "* ]]; then printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > "$RUNNER_TEMP/vps.key"; else printf '%s' "$VPS_SSH_KEY" | base64 --decode > "$RUNNER_TEMP/vps.key"; fi
           chmod 600 "$RUNNER_TEMP/vps.key"; install -m 600 <(printf '%s\n' "$VPS_KNOWN_HOSTS") "$RUNNER_TEMP/known_hosts"
-          ssh_args=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ConnectTimeout=20 -o ConnectionAttempts=3 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -i "$RUNNER_TEMP/vps.key")
-          ssh "${ssh_args[@]}" "$VPS_USER@$VPS_HOST" 'mkdir -p /srv/dragaocareca/admin-ui-standalone'
-          scp "${ssh_args[@]}" ops/deploy-admin-ui-bluegreen.sh ops/docker-compose.admin-ui.yml ops/admin-ui-proxy.conf.template "$VPS_USER@$VPS_HOST:/srv/dragaocareca/admin-ui-standalone/"
+          source ops/retry-ssh-transport.sh
+          ssh_args=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ConnectTimeout=15 -o ConnectionAttempts=1 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -i "$RUNNER_TEMP/vps.key")
+          retry_ssh_transport ssh "${ssh_args[@]}" "$VPS_USER@$VPS_HOST" 'mkdir -p /srv/dragaocareca/admin-ui-standalone'
+          retry_ssh_transport scp "${ssh_args[@]}" ops/deploy-admin-ui-bluegreen.sh ops/docker-compose.admin-ui.yml ops/admin-ui-proxy.conf.template "$VPS_USER@$VPS_HOST:/srv/dragaocareca/admin-ui-standalone/"
+          payload="$RUNNER_TEMP/admin-ui-deploy.payload"
           { printf '%s\n' "$GHCR_TOKEN"; cat <<'REMOTE'
           set -Eeuo pipefail
           ROOT=/srv/dragaocareca/admin-ui-standalone
@@ -109,14 +117,19 @@ jobs:
           ADMIN_UI_RUNTIME_DIR="$ROOT" ADMIN_UI_CANDIDATE_IMAGE="$DIGEST" "$ROOT/deploy-admin-ui-bluegreen.sh" --candidate
           docker logout ghcr.io >/dev/null || true
           REMOTE
-          } | ssh "${ssh_args[@]}" "$VPS_USER@$VPS_HOST" 'read -r GHCR_TOKEN; export GHCR_TOKEN GITHUB_REPOSITORY_OWNER=jhonattlima GITHUB_SHA=${{ github.sha }}; bash -s'
+          } > "$payload"
+          chmod 600 "$payload"
+          SSH_RETRY_STDIN_FILE="$payload" retry_ssh_transport ssh "${ssh_args[@]}" "$VPS_USER@$VPS_HOST" 'read -r GHCR_TOKEN; export GHCR_TOKEN GITHUB_REPOSITORY_OWNER=jhonattlima GITHUB_SHA=${{ github.sha }}; bash -s'
+          rm -f "$payload"
 
   smoke-admin-ui-candidate:
     name: Smoke test VPS candidate - Admin UI
     needs: deploy-admin-ui
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment: production
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Validate candidate
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -125,15 +138,18 @@ jobs:
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           set -Eeuo pipefail
+          source ops/retry-ssh-transport.sh
           printf '%s' "$VPS_SSH_KEY" | base64 --decode > "$RUNNER_TEMP/vps.key" 2>/dev/null || printf '%s\n' "$VPS_SSH_KEY" > "$RUNNER_TEMP/vps.key"; chmod 600 "$RUNNER_TEMP/vps.key"; printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"; chmod 600 "$RUNNER_TEMP/known_hosts"
-          ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ConnectTimeout=20 -o ConnectionAttempts=3 -i "$RUNNER_TEMP/vps.key" "$VPS_USER@$VPS_HOST" 'ADMIN_UI_RUNTIME_DIR=/srv/dragaocareca/admin-ui-standalone bash /srv/dragaocareca/admin-ui-standalone/deploy-admin-ui-bluegreen.sh --smoke'
+          retry_ssh_transport ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ConnectTimeout=15 -o ConnectionAttempts=1 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -i "$RUNNER_TEMP/vps.key" "$VPS_USER@$VPS_HOST" 'ADMIN_UI_RUNTIME_DIR=/srv/dragaocareca/admin-ui-standalone bash /srv/dragaocareca/admin-ui-standalone/deploy-admin-ui-bluegreen.sh --smoke'
 
   promote-admin-ui:
     name: Promote Admin UI candidate
     needs: smoke-admin-ui-candidate
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment: production
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Promote candidate
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -142,5 +158,6 @@ jobs:
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           set -Eeuo pipefail
+          source ops/retry-ssh-transport.sh
           printf '%s' "$VPS_SSH_KEY" | base64 --decode > "$RUNNER_TEMP/vps.key" 2>/dev/null || printf '%s\n' "$VPS_SSH_KEY" > "$RUNNER_TEMP/vps.key"; chmod 600 "$RUNNER_TEMP/vps.key"; printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"; chmod 600 "$RUNNER_TEMP/known_hosts"
-          ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ConnectTimeout=20 -o ConnectionAttempts=3 -i "$RUNNER_TEMP/vps.key" "$VPS_USER@$VPS_HOST" 'ADMIN_UI_RUNTIME_DIR=/srv/dragaocareca/admin-ui-standalone bash /srv/dragaocareca/admin-ui-standalone/deploy-admin-ui-bluegreen.sh --promote'
+          retry_ssh_transport ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ConnectTimeout=15 -o ConnectionAttempts=1 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -i "$RUNNER_TEMP/vps.key" "$VPS_USER@$VPS_HOST" 'ADMIN_UI_RUNTIME_DIR=/srv/dragaocareca/admin-ui-standalone bash /srv/dragaocareca/admin-ui-standalone/deploy-admin-ui-bluegreen.sh --promote'

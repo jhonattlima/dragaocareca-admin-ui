@@ -19,3 +19,10 @@ Promotion writes a temporary config and atomically renames it to
 the replacement inode before Nginx reloads. Promotion compares the bundle
 served by the gateway with the selected candidate and rolls back if the route
 still serves a different release.
+
+The GitHub workflow retries transient SSH/SCP transport failures up to four
+times with exponential delays (5, 10, and 20 seconds). Authentication, host-key,
+and remote command errors fail immediately. Candidate smoke checks are safe to
+retry, and promotion is idempotent if the route switch succeeded but the SSH
+connection dropped before GitHub received the result. Production releases are
+serialized so two runs cannot consume or replace each other's candidate.
