@@ -12,3 +12,10 @@ The workflow owns candidate selection, promotion, and rollback. It does not
 stop or address the former `admin-web` container in the central deployment
 Compose. Candidate and gateway checks run inside their containers, so the UI
 does not publish an additional host port.
+
+The gateway mounts the `nginx-conf/` directory, not an individual config file.
+Promotion writes a temporary config and atomically renames it to
+`nginx-conf/default.conf`; mounting the directory ensures the container sees
+the replacement inode before Nginx reloads. Promotion compares the bundle
+served by the gateway with the selected candidate and rolls back if the route
+still serves a different release.
