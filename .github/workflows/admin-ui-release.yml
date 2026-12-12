@@ -1,6 +1,16 @@
 name: Admin UI CI/CD
 
 on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'angular.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig*.json'
+      - 'Dockerfile'
+      - 'ops/**'
+      - '.github/workflows/admin-ui-release.yml'
   push:
     branches: [main]
     paths:
@@ -42,6 +52,7 @@ jobs:
 
   publish:
     name: Publish immutable Admin UI image
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-24.04
     permissions:
