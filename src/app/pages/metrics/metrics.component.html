@@ -271,15 +271,15 @@
   <p class="error mb-3" *ngIf="siteUsageError">{{ siteUsageError.message }}</p>
   <ng-container *ngIf="siteUsage as usage">
     <div class="metrics-top-grid site-usage-stats">
-      <div class="metrics-stat-card">
+      <div class="metrics-stat-card" [class.is-selected]="selectedSiteUsageChartMetric === 'visitors'" role="button" tabindex="0" (click)="selectSiteUsageChartMetric('visitors')" (keydown)="onSiteUsageMetricKeydown($event, 'visitors')">
         <div class="metrics-stat-label">Visitantes estimados <span class="metrics-info" title="Estimativa de pessoas únicas no período. O Umami não identifica nem exibe visitantes individualmente." aria-label="Estimativa de pessoas únicas no período. O Umami não identifica nem exibe visitantes individualmente.">ⓘ</span></div>
         <div class="metrics-stat-value">{{ formatSiteMetric(usage.totals.visitors) }}</div><div class="metrics-stat-delta">{{ siteMetricChange(usage.totals.visitors, usage.comparison.visitors) }}</div>
       </div>
-      <div class="metrics-stat-card" [class.is-selected]="selectedSiteUsageChartMetric === 'pageviews'" role="button" tabindex="0" (click)="selectSiteUsageChartMetric('pageviews')">
+      <div class="metrics-stat-card" [class.is-selected]="selectedSiteUsageChartMetric === 'pageviews'" role="button" tabindex="0" (click)="selectSiteUsageChartMetric('pageviews')" (keydown)="onSiteUsageMetricKeydown($event, 'pageviews')">
         <div class="metrics-stat-label">Visualizações <span class="metrics-info" title="Quantidade total de páginas ou telas carregadas no período." aria-label="Quantidade total de páginas ou telas carregadas no período.">ⓘ</span></div>
         <div class="metrics-stat-value">{{ formatSiteMetric(usage.totals.pageviews) }}</div><div class="metrics-stat-delta">{{ siteMetricChange(usage.totals.pageviews, usage.comparison.pageviews) }}</div>
       </div>
-      <div class="metrics-stat-card" [class.is-selected]="selectedSiteUsageChartMetric === 'sessions'" role="button" tabindex="0" (click)="selectSiteUsageChartMetric('sessions')">
+      <div class="metrics-stat-card" [class.is-selected]="selectedSiteUsageChartMetric === 'sessions'" role="button" tabindex="0" (click)="selectSiteUsageChartMetric('sessions')" (keydown)="onSiteUsageMetricKeydown($event, 'sessions')">
         <div class="metrics-stat-label">Sessões <span class="metrics-info" title="Visitas agrupadas por atividade contínua; uma pessoa pode gerar mais de uma sessão.">ⓘ</span></div>
         <div class="metrics-stat-value">{{ formatSiteMetric(usage.totals.sessions) }}</div><div class="metrics-stat-delta">{{ siteMetricChange(usage.totals.sessions, usage.comparison.sessions) }}</div>
       </div>
@@ -292,12 +292,14 @@
             <span class="metrics-chart-tooltip-date">{{ hoveredSiteUsagePoint.tooltipLabel }}</span>
             <div class="metrics-chart-tooltip-row"><span>{{ siteUsageChartMetricLabel }}</span><strong>{{ formatSiteMetric(siteUsageChartTooltipValue) }}</strong></div>
           </div>
+          <div *ngIf="siteUsageChartTooltipPosition as tooltip" class="metrics-chart-marker metrics-chart-marker-site-usage" [style.left.%]="tooltip.x" [style.top.%]="(tooltip.y / 120) * 100">
+            <span class="metrics-chart-marker-core" style="background:#2f8f83;box-shadow:0 1px 3px rgba(47,143,131,.24)"></span>
+          </div>
         </div>
         <svg viewBox="0 0 100 120" preserveAspectRatio="none" class="metrics-chart-svg" role="img" [attr.aria-label]="siteUsageChartLabel" (mousemove)="handleSiteUsageChartPointerMove($event)" (mouseleave)="clearSiteUsageHover()">
           <defs><linearGradient id="siteUsageChartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#2f8f83" stop-opacity="0.3" /><stop offset="100%" stop-color="#2f8f83" stop-opacity="0.04" /></linearGradient></defs>
           <path [attr.d]="siteUsageChartAreaPath" class="metrics-chart-area" fill="url(#siteUsageChartFill)" vector-effect="non-scaling-stroke"></path>
           <path [attr.d]="siteUsageChartPath" class="metrics-chart-line" style="stroke:#2f8f83" vector-effect="non-scaling-stroke"></path>
-          <g *ngFor="let point of siteUsageChartPoints; trackBy: trackBySiteUsageKey"><ellipse [attr.cx]="point.x" [attr.cy]="point.y" rx="0.55" ry="2.9" class="metrics-chart-node" [class.is-active]="point.date === hoveredSiteUsagePoint?.date" [style.opacity]="point.date === hoveredSiteUsagePoint?.date || siteUsageChartPoints.length === 1 ? 1 : null" [style.fill]="point.date === hoveredSiteUsagePoint?.date || siteUsageChartPoints.length === 1 ? '#2f8f83' : null" [style.stroke]="point.date === hoveredSiteUsagePoint?.date || siteUsageChartPoints.length === 1 ? '#fff' : null" [style.stroke-width]="point.date === hoveredSiteUsagePoint?.date || siteUsageChartPoints.length === 1 ? 0.8 : null" (mouseenter)="hoveredSiteUsagePoint = point" tabindex="0"></ellipse></g>
         </svg>
         <div class="metrics-chart-axis"><span *ngFor="let label of siteUsageChartLabels; trackBy: trackBySiteUsageKey" [style.left.%]="label.x">{{ label.label }}</span></div>
       </div>

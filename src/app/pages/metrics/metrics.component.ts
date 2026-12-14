@@ -75,7 +75,10 @@ type SiteUsageDailyPoint = {
   tooltipLabel: string;
   pageviews: number;
   sessions: number;
+  visitors?: number;
 };
+
+type SiteUsageChartMetricKey = 'pageviews' | 'sessions' | 'visitors';
 
 type SiteUsageChartPoint = SiteUsageDailyPoint & {
   x: number;
@@ -118,7 +121,7 @@ export class MetricsComponent implements OnInit {
   siteUsageLoading = true;
   siteUsageRangeMenuOpen = false;
   siteUsageSelectedRangeKey: RangeKey = '30';
-  selectedSiteUsageChartMetric: 'pageviews' | 'sessions' = 'pageviews';
+  selectedSiteUsageChartMetric: SiteUsageChartMetricKey = 'pageviews';
   hoveredSiteUsagePoint?: SiteUsageChartPoint;
   siteUsageSeries: SiteUsageDailyPoint[] = [];
   siteUsageChartPoints: SiteUsageChartPoint[] = [];
@@ -180,10 +183,10 @@ export class MetricsComponent implements OnInit {
     this.loadSiteUsageMetrics();
   }
 
-  private loadSiteUsageMetrics(days = Number(this.siteUsageSelectedRangeKey)): void {
+  private loadSiteUsageMetrics(days = Number(this.siteUsageSelectedRangeKey), includeVisitorsSeries = this.selectedSiteUsageChartMetric === 'visitors'): void {
     const requestId = ++this.siteUsageRequestSeq;
     this.siteUsageLoading = true;
-    this.apiService.getSiteUsageMetrics(days).subscribe({
+    this.apiService.getSiteUsageMetrics(days, includeVisitorsSeries).subscribe({
       next: (response) => {
         if (requestId !== this.siteUsageRequestSeq) return;
         this.siteUsageLoading = false;
@@ -372,13 +375,23 @@ export class MetricsComponent implements OnInit {
     this.siteUsageSelectedRangeKey = key;
     this.siteUsageRangeMenuOpen = false;
     this.hoveredSiteUsagePoint = undefined;
-    this.loadSiteUsageMetrics(Number(key));
+    this.loadSiteUsageMetrics(Number(key), this.selectedSiteUsageChartMetric === 'visitors');
   }
 
-  selectSiteUsageChartMetric(metric: 'pageviews' | 'sessions'): void {
+  selectSiteUsageChartMetric(metric: SiteUsageChartMetricKey): void {
     this.selectedSiteUsageChartMetric = metric;
     this.hoveredSiteUsagePoint = undefined;
+    if (metric === 'visitors' && this.siteUsage && (!this.siteUsage.series.length || this.siteUsage.series.some((point) => point.visitors === undefined))) {
+      this.loadSiteUsageMetrics(Number(this.siteUsageSelectedRangeKey), true);
+      return;
+    }
     this.rebuildSiteUsageChart();
+  }
+
+  onSiteUsageMetricKeydown(event: KeyboardEvent, metric: SiteUsageChartMetricKey): void {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    this.selectSiteUsageChartMetric(metric);
   }
 
   selectRange(key: RangeKey): void {
@@ -606,7 +619,7 @@ export class MetricsComponent implements OnInit {
     const end = new Date(snapshot.range.currentEnd);
     let series: SiteUsageDailyPoint[];
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-      series = snapshot.series.map((point) => this.toSiteUsageDailyPoint(point.date, point.pageviews, point.sessions));
+      series = snapshot.series.map((point) => this.toSiteUsageDailyPoint(point.date, point.pageviews, point.sessions, point.visitors));
     } else {
       series = [];
       const cursor = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()));
@@ -614,7 +627,7 @@ export class MetricsComponent implements OnInit {
       while (cursor <= lastDay && series.length <= 366) {
         const date = cursor.toISOString().slice(0, 10);
         const point = raw.get(date);
-        series.push(this.toSiteUsageDailyPoint(date, point?.pageviews ?? 0, point?.sessions ?? 0));
+        series.push(this.toSiteUsageDailyPoint(date, point?.pageviews ?? 0, point?.sessions ?? 0, point?.visitors));
         cursor.setUTCDate(cursor.getUTCDate() + 1);
       }
     }
@@ -659,8 +672,8 @@ export class MetricsComponent implements OnInit {
     return Number.isNaN(parsed.getTime()) ? value.slice(0, 10) : parsed.toISOString().slice(0, 10);
   }
 
-  private toSiteUsageDailyPoint(date: string, pageviews: number, sessions: number): SiteUsageDailyPoint {
-    return { date, pageviews, sessions, label: this.formatSiteUsageDate(date, false), tooltipLabel: this.formatSiteUsageDate(date, true) };
+  private toSiteUsageDailyPoint(date: string, pageviews: number, sessions: number, visitors?: number): SiteUsageDailyPoint {
+    return { date, pageviews, sessions, visitors, label: this.formatSiteUsageDate(date, false), tooltipLabel: this.formatSiteUsageDate(date, true) };
   }
 
   private formatSiteUsageDate(value: string, withYear: boolean): string {
@@ -675,11 +688,15 @@ export class MetricsComponent implements OnInit {
   }
 
   get siteUsageChartLabel(): string {
-    return `${this.selectedSiteUsageChartMetric === 'sessions' ? 'Sessões' : 'Visualizações'} do site por dia`;
+    return `${this.siteUsageChartMetricLabel} do site por dia`;
   }
 
   get siteUsageChartMetricLabel(): string {
-    return this.selectedSiteUsageChartMetric === 'sessions' ? 'Sessões' : 'Visualizações';
+    switch (this.selectedSiteUsageChartMetric) {
+      case 'sessions': return 'Sessões';
+      case 'visitors': return 'Visitantes estimados';
+      default: return 'Visualizações';
+    }
   }
 
   get siteUsageChartTooltipPosition(): { x: number; y: number } | null {
@@ -691,7 +708,11 @@ export class MetricsComponent implements OnInit {
   }
 
   private siteUsageChartValue(point: SiteUsageDailyPoint): number {
-    return this.selectedSiteUsageChartMetric === 'sessions' ? point.sessions : point.pageviews;
+    switch (this.selectedSiteUsageChartMetric) {
+      case 'sessions': return point.sessions;
+      case 'visitors': return point.visitors ?? 0;
+      default: return point.pageviews;
+    }
   }
 
   trackBySiteUsageKey(_: number, item: { date?: string; label?: string }): string {

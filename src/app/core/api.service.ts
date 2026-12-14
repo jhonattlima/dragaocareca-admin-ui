@@ -194,7 +194,7 @@ export interface SiteUsageMetricsSnapshot {
   range: { requestedDays: number; currentStart: string; currentEnd: string; previousStart: string; previousEnd: string; timeZone: string };
   totals: { pageviews: number; visitors: number; sessions: number; bounces: number; totalTimeSeconds: number };
   comparison: { pageviews: number; visitors: number; sessions: number; bounces: number; totalTimeSeconds: number };
-  series: Array<{ date: string; pageviews: number; sessions: number }>;
+  series: Array<{ date: string; pageviews: number; sessions: number; visitors?: number }>;
   topPages: Array<{ label: string; value: number }>;
   referrers: Array<{ label: string; value: number }>;
   campaigns: Array<{ label: string; value: number }>;
@@ -805,8 +805,9 @@ export class ApiService {
     });
   }
 
-  getSiteUsageMetrics(days = 30): Observable<SiteUsageMetricsSnapshot | SiteUsageMetricsErrorResponse> {
-    const params = new HttpParams().set('days', String(days));
+  getSiteUsageMetrics(days = 30, includeVisitorsSeries = false): Observable<SiteUsageMetricsSnapshot | SiteUsageMetricsErrorResponse> {
+    let params = new HttpParams().set('days', String(days));
+    if (includeVisitorsSeries) params = params.set('visitorsSeries', 'true');
     return this.http.get<SiteUsageMetricsSnapshot | SiteUsageMetricsErrorResponse>(`${environment.apiBaseUrl}/metrics/site-usage`, { params });
   }
 
