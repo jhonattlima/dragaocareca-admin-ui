@@ -159,6 +159,7 @@ Expected endpoints include:
 - `GET /v1/assets/cover-mosaic.json`
 - `GET /v1/metrics/spotify`
 - `GET /v1/metrics/youtube`
+- `GET /v1/metrics/site-usage` — the Admin UI requests `?visitorsSeries=true` only after the operator selects **Visitantes estimados**; this returns daily visitor estimates for the selected chart range.
 
 Media flow:
 

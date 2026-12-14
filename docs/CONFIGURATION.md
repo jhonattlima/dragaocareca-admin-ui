@@ -80,6 +80,7 @@ The frontend expects the backend to expose:
 - `GET /v1/assets/cover-mosaic.json`
 - `GET /v1/metrics/spotify`
 - `GET /v1/metrics/youtube`
+- `GET /v1/metrics/site-usage` — use `visitorsSeries=true` to include the daily unique-visitor estimate series; the ordinary snapshot remains lightweight.
 
 Transcription defaults to Gemini. If Gemini fails, the API automatically tries Groq using the existing `GROQ_API_KEY`; if both fail, the operator can edit the transcript manually or explicitly retry with Groq. Long audio is sent to Groq in sequential five-minute chunks. WhisperX is retained only in the API for timed alignment of trailer captions, including manually edited transcripts; local Faster Whisper speech transcription is no longer part of the image.
 
