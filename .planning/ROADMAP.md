@@ -54,6 +54,18 @@ The Angular admin client remains a thin, authenticated orchestrator over the sib
 | v1.2 Trailer Video YouTube Publishing | 7-11 | 22/22 | Shipped | 2026-08-21 |
 | v1.3 Publication UX Fixes | 12 | 2/2 | Shipped | 2026-08-21 |
 
+| v1.4 Episode Video in RSS (Feat-28) | 13 | 0/1 | Planning | — |
+
+## Active milestone — v1.4 Episode Video in RSS (Feat-28)
+
+**Goal:** Add an optional full-episode MP4 card to Add/Edit Episode, with progress/details/preview and Save-time commit through the Admin API.
+
+| Phase | Goal | Requirements | Central phase | Dependency |
+|---:|---|---|---:|---|
+| 13 | Add the independent episode-video upload card and integrate create/edit/save behavior | VID-UI-01–04, VID-E2E-01–02 | Ecosystem Phase 36 | API Phase 19 deployed and healthy |
+
+**Constraints:** Preserve all other independently editable files; keep trailer MP4/YouTube workflow separate; respect API upload-size policy; desktop operator validation only; avoid buffering the full MP4 in browser memory.
+
 ## Next
 
 Next: Start the next cycle with `$gsd-new-milestone`.

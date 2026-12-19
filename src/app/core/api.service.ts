@@ -23,6 +23,8 @@ export interface Episode {
   coverLowFileName?: string;
   trailerFileName?: string;
   trailerVideoFileName?: string | null;
+  episodeVideoFileName?: string | null;
+  episodeVideoBytes?: number | null;
   trailerVideoSyncStatus?: 'unpublished' | 'manual-sync-required' | 'synced';
   youtube?: string;
   spotifyId?: string;
@@ -64,6 +66,7 @@ export interface EpisodeWriteInput {
   coverLowFileName?: string;
   trailerFileName?: string;
   trailerVideoFileName?: string | null;
+  episodeVideoFileName?: string | null;
   youtube?: string;
   spotifyId?: string;
   musicCredits?: string[];
@@ -383,6 +386,14 @@ export interface EpisodeTrailerVideoUploadResponse {
   youtubeJob?: YoutubeTrailerJobSnapshot | null;
 }
 
+export interface EpisodeVideoUploadResponse {
+  episodeId: number;
+  state: 'staged';
+  episodeVideoFileName: string | null;
+  bytes: number;
+  message: string;
+}
+
 export type TrailerCandidateLifecycle = 'pending' | 'processing' | 'waiting_capacity' | 'retryable' | 'ready' | 'stale' | 'superseded';
 export type TrailerCaptionMode = 'automatic' | 'disabled';
 export type TrailerCaptionStatus = 'checking' | 'eligible' | 'aligning' | 'rendering' | 'included' | 'waveform_only' | 'unavailable';
@@ -609,6 +620,35 @@ export class ApiService {
         observe: 'events',
         reportProgress: true,
       },
+    );
+  }
+
+  uploadEpisodeVideo(
+    episodeId: number,
+    draftId: string | null,
+    file: File,
+    createIntent = false,
+  ): Observable<HttpEvent<EpisodeVideoUploadResponse>> {
+    const formData = new FormData();
+    formData.append('file', file, file.name);
+    return this.http.post<EpisodeVideoUploadResponse>(
+      `${environment.apiBaseUrl}/episodes/${episodeId}/episode-video`,
+      formData,
+      {
+        headers: new HttpHeaders({
+          ...(draftId ? { 'X-Episode-Draft-Id': draftId } : {}),
+          ...(createIntent ? { 'X-Episode-Operation': 'create' } : {}),
+        }),
+        observe: 'events',
+        reportProgress: true,
+      },
+    );
+  }
+
+  deleteStagedEpisodeVideo(episodeId: number, draftId?: string | null): Observable<{ episodeId: number; message: string }> {
+    return this.http.delete<{ episodeId: number; message: string }>(
+      `${environment.apiBaseUrl}/episodes/${episodeId}/episode-video/staging`,
+      { headers: draftId ? new HttpHeaders({ 'X-Episode-Draft-Id': draftId }) : new HttpHeaders() },
     );
   }
 
