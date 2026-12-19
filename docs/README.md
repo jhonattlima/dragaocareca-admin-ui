@@ -60,6 +60,7 @@ The frontend stays thin:
 - `src/app/pages/manage/*`
   - sectioned admin layout
   - episode form + table
+  - optional full-episode MP4 card with drag/drop, progress, saved and pending file details, and separate saved/local previews; the new video remains staged until Save
   - file staging cards for episode audio, trailer audio, and covers; editing an episode stages replacement of one selected asset at a time, and **Update Episode** finalizes only staged replacements while retaining other files
   - current JPEG and WebP cover thumbnails in the edit form
   - a visually separate trailer-video workspace with MP4 staging, private generated preview, editable transcript, optional caption settings, and manual YouTube upload controls; for a generated candidate, that explicit action approves/replaces the canonical trailer and connected destinations before starting a private YouTube transfer
@@ -146,6 +147,8 @@ Expected endpoints include:
 - `POST /v1/episodes/:episodeId/audio`
 - `POST /v1/episodes/:episodeId/trailer`
 - `POST /v1/episodes/:episodeId/trailer-video` — authenticated multipart MP4 staging
+- `POST /v1/episodes/:episodeId/episode-video` — authenticated multipart full-episode MP4 staging; optional and committed only through episode Save
+- `DELETE /v1/episodes/:episodeId/episode-video/staging` — discard pending full-episode video without removing an already-saved video
 - `DELETE /v1/episodes/:episodeId/trailer-video` — removes the local trailer and associated YouTube cleanup targets
 - `POST /v1/episodes/:episodeId/youtube-trailer-jobs` — starts a private job from finalized or staged draft media
 - `POST /v1/episodes/:episodeId/youtube-trailer-jobs/commit` — records Save-time publication intent
@@ -166,6 +169,8 @@ Media flow:
 - The Angular client requests `POST /v1/episodes/drafts` with `{episodeId}` immediately before the first new-episode trailer-video upload. The API returns `{draftId, episodeId, state: "reserved", expiresAt}`; the opaque reservation is bound to the authenticated, normalized owner and expires after a bounded 24-hour window.
 - Repeated reservation requests for the same hidden draft by the same owner reuse the active reservation; expired or previously consumed reservation records are replaced safely, while saved episodes remain protected from reuse.
 - The client sends the MP4 as multipart field `file` to `POST /v1/episodes/:episodeId/trailer-video` with `X-Episode-Draft-Id`. The API is authoritative for positive-ID, owner, reservation, MP4 MIME/extension, and configured size validation. A new-episode response is `{episodeId, draftId, state: "staged", trailerVideoFileName: null, message}`; persisted replacements return `state: "finalized"`.
+- Full-episode video uses a separate `POST /v1/episodes/:episodeId/episode-video` route and stays in server staging for both Add and Edit until Save. New episodes reuse the authenticated draft reservation; edits use the target episode ID. The API validates MP4 bytes and the configurable `EPISODE_VIDEO_MAX_BYTES` cap, returns staged byte count without exposing its path, and persists a unique canonical filename only during Save. A pending video can be discarded with the staging DELETE route without removing the previously saved video.
+- The form cache retains a staged video's original filename and size label across session renewal, while the actual file remains server-side. The UI previews a selected local video with a revocable object URL and a saved video through its canonical `/media` URL. During replacement the saved video remains visible and remains the one referenced by RSS until Save succeeds.
 - After staging completes, the API queues or reuses a private YouTube job in the same upload request, without waiting for title, transcript, or summary completion. The response includes its sanitized job snapshot; Angular polls it and falls back to the start endpoint only for older API responses. A temporary safe title is used until Save replaces metadata with the final form values.
 - `POST /v1/episodes` consumes the same `draftId` and episode ID. On successful create, the API promotes staged bytes to the canonical server-owned `episodes/{episodeId}/trailer.mp4`, converts the hidden draft episode row, and returns the finalized response. Save then requests publication; the API updates description/title/hashtags and publishes only after private readiness.
 - Replacing or deleting a trailer cancels obsolete work and asks the API-owned provider boundary to delete associated YouTube videos. Cleanup is idempotent and records retryable reconciliation state if YouTube is temporarily unavailable.

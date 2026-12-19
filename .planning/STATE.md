@@ -1,16 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.3
-milestone_name: Publication UX Fixes
-status: complete
-last_updated: "2026-08-21T15:37:14.228Z"
-last_activity: 2026-08-21
+milestone: v1.4
+milestone_name: Episode Video in RSS
+status: UI implementation prepared; API release and desktop UAT pending
+last_updated: "2026-12-19T13:20:00Z"
+last_activity: 2026-12-19
 progress:
   total_phases: 1
-  completed_phases: 1
-  total_plans: 2
-  completed_plans: 2
-  percent: 100
+  completed_phases: 0
+  total_plans: 1
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -20,14 +20,14 @@ progress:
 See: .planning/PROJECT.md
 
 **Core value:** Keep the admin workflow reliable, legible, and backend-driven so operators can manage episodes and inspect system state without fighting the UI.
-**Current focus:** None — v1.3 Publication UX Fixes shipped
+**Current focus:** Feat-28 adds the optional episode-video upload card after the API contract is available.
 
 ## Current Position
 
-Phase: 12 — Publication UX Fixes
-Plan: 12-01 and 12-02 executed
-Status: Milestone archived — 13/13 requirements verified; 95/95 ChromeHeadless specs passed
-Last activity: 2026-08-21 — Phase 12 UAT completed
+Phase: 13 — Episode video upload card
+Plan: 13-01 implementation prepared
+Status: Code and non-test build complete; merge/release and manual UAT wait on API Phase 19 deployment
+Last activity: 2026-12-19 — added separate episode-video card and pending/saved preview lifecycle
 
 ## Performance Metrics
 

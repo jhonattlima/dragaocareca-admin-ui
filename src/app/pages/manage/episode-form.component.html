@@ -20,13 +20,39 @@
           <div class="upload-title">{{ upload.label }}</div>
           <div class="upload-filename">{{ controller.getUploadFilename(editor, upload.kind) }}</div>
           <small>{{ upload.description }}</small>
-          <span *ngIf="editor.editingEpisodeId && controller.hasUploadedFile(editor, upload.kind)" class="upload-current-badge">Current file</span>
+          <small *ngIf="upload.kind === 'episodeVideo' && controller.getEpisodeVideoSizeLabel(editor) as videoSize" class="d-block mt-1 text-muted">
+            Saved video · {{ videoSize }}
+          </small>
+          <small *ngIf="upload.kind === 'episodeVideo' && controller.getPendingEpisodeVideoFilename(editor) as pendingVideoName" class="d-block mt-1 text-info">
+            Pending replacement: {{ pendingVideoName }} · {{ controller.getPendingEpisodeVideoSizeLabel(editor) }}. The saved video stays active until Save.
+          </small>
+          <span *ngIf="editor.editingEpisodeId && controller.hasCurrentUpload(editor, upload.kind)" class="upload-current-badge">Current file</span>
           <img
             *ngIf="controller.getUploadPreviewUrl(editor, upload.kind) as previewUrl"
             class="upload-image-preview"
             [src]="previewUrl"
             [alt]="upload.label + ' preview'"
             loading="lazy">
+          <video
+            *ngIf="upload.kind === 'episodeVideo' && controller.getEpisodeVideoPreviewUrl(editor) as videoPreviewUrl"
+            class="trailer-candidate-preview-video"
+            style="aspect-ratio: 16 / 9"
+            controls
+            preload="metadata"
+            [src]="videoPreviewUrl"
+            [attr.aria-label]="'Podcast video preview for episode ' + editor.formModel.episodeId">
+            Your browser does not support video playback.
+          </video>
+          <video
+            *ngIf="upload.kind === 'episodeVideo' && controller.getPendingEpisodeVideoPreviewUrl(editor) as pendingVideoPreviewUrl"
+            class="trailer-candidate-preview-video mt-2"
+            style="aspect-ratio: 16 / 9"
+            controls
+            preload="metadata"
+            [src]="pendingVideoPreviewUrl"
+            aria-label="Pending podcast video preview">
+            Your browser does not support video playback.
+          </video>
           <small *ngIf="editor.editingEpisodeId" class="d-block mt-1 text-muted">
             Selecting a file stages a replacement for only this item. Click Update Episode to finish; the other files stay unchanged.
           </small>

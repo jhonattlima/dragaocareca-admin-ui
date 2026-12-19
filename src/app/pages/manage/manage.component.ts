@@ -20,7 +20,7 @@ import {
 import { environment } from '../../../environments/environment';
 
 type EpisodeListField = 'coverCredits' | 'tags';
-type UploadKind = 'audio' | 'trailer' | 'trailerVideo' | 'cover' | 'coverLow';
+type UploadKind = 'audio' | 'trailer' | 'trailerVideo' | 'episodeVideo' | 'cover' | 'coverLow';
 type TrailerVideoLifecycle = 'selected' | 'uploading' | 'canceled' | 'failed' | 'staged' | 'promoting' | 'finalized';
 type ManageTab = 'add' | 'episodes';
 
@@ -142,7 +142,7 @@ interface UploadDefinition {
   description: string;
   accept: string;
   displayName: (episodeId: number) => string;
-  fileField: 'fileName' | 'coverFileName' | 'coverLowFileName' | 'trailerFileName' | 'trailerVideoFileName';
+  fileField: 'fileName' | 'coverFileName' | 'coverLowFileName' | 'trailerFileName' | 'trailerVideoFileName' | 'episodeVideoFileName';
 }
 
 export interface EpisodeArtifactOption {
@@ -163,6 +163,10 @@ interface ArtifactDefinition {
 }
 
 interface EpisodeFormState extends Omit<EpisodeWriteInput, 'guests' | 'musicCredits' | 'citations'> {
+  episodeVideoBytes?: number | null;
+  episodeVideoStaged?: boolean;
+  episodeVideoPendingFileName?: string;
+  episodeVideoPendingBytes?: number | null;
   guests: StructuredEntry[];
   musicCredits: StructuredEntry[];
   citations: StructuredEntry[];
@@ -278,6 +282,9 @@ export class ManageComponent implements OnInit, OnDestroy {
   private readonly trailerVideoStates = new WeakMap<EpisodeEditorState, TrailerVideoState>();
   private readonly retryableUploadFiles = new WeakMap<EpisodeEditorState, Partial<Record<UploadKind, File>>>();
   private readonly trailerVideoReservations = new WeakMap<EpisodeEditorState, Subscription>();
+  private readonly episodeVideoPreviewUrls = new WeakMap<EpisodeEditorState, string>();
+  private readonly episodeVideoUploadSubscriptions = new WeakMap<EpisodeEditorState, Subscription>();
+  private readonly episodeVideoUploadGenerations = new WeakMap<EpisodeEditorState, number>();
   private readonly youtubeTrailerJobStates = new WeakMap<EpisodeEditorState, YoutubeTrailerJobState>();
   private readonly trailerCandidateReviewStates = new WeakMap<EpisodeEditorState, TrailerCandidateReviewState>();
   private readonly trailerCandidateReviewGenerations = new WeakMap<EpisodeEditorState, number>();
@@ -305,6 +312,7 @@ export class ManageComponent implements OnInit, OnDestroy {
     audio: { busy: false, deleting: false, dragOver: false, progress: 0 },
     trailer: { busy: false, deleting: false, dragOver: false, progress: 0 },
     trailerVideo: { busy: false, deleting: false, dragOver: false, progress: 0 },
+    episodeVideo: { busy: false, deleting: false, dragOver: false, progress: 0 },
     cover: { busy: false, deleting: false, dragOver: false, progress: 0 },
     coverLow: { busy: false, deleting: false, dragOver: false, progress: 0 },
   };
@@ -332,6 +340,14 @@ export class ManageComponent implements OnInit, OnDestroy {
       accept: '.mp4,video/mp4',
       displayName: (episodeId) => `trailer_${episodeId}.mp4`,
       fileField: 'trailerVideoFileName',
+    },
+    {
+      kind: 'episodeVideo',
+      label: 'Podcast video',
+      description: 'Drop or choose the optional full-episode .mp4 video. It enters the feed only after saving the episode.',
+      accept: '.mp4,video/mp4',
+      displayName: (episodeId) => `episode_${episodeId}.mp4`,
+      fileField: 'episodeVideoFileName',
     },
     {
       kind: 'cover',
@@ -464,6 +480,12 @@ export class ManageComponent implements OnInit, OnDestroy {
     this.clearYoutubeTrailerJobPolling(this.episodesEditorState);
     this.clearHashtagLookup(this.addEditorState);
     this.clearHashtagLookup(this.episodesEditorState);
+    this.episodeVideoUploadSubscriptions.get(this.addEditorState)?.unsubscribe();
+    this.episodeVideoUploadSubscriptions.get(this.episodesEditorState)?.unsubscribe();
+    for (const editor of [this.addEditorState, this.episodesEditorState]) {
+      const objectUrl = this.episodeVideoPreviewUrls.get(editor);
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    }
     this.cancelTrailerVideoWork(this.addEditorState, 'canceled');
     this.cancelTrailerVideoWork(this.episodesEditorState, 'canceled');
     this.clearTrailerCandidateReview(this.addEditorState);
@@ -751,6 +773,11 @@ export class ManageComponent implements OnInit, OnDestroy {
       coverLowFileName: episode.coverLowFileName,
       trailerFileName: episode.trailerFileName,
       trailerVideoFileName: episode.trailerVideoFileName,
+      episodeVideoFileName: episode.episodeVideoFileName,
+      episodeVideoBytes: episode.episodeVideoBytes,
+      episodeVideoStaged: false,
+      episodeVideoPendingFileName: '',
+      episodeVideoPendingBytes: null,
       transcriptFileName: episode.transcriptFileName,
       transcriptStatus: episode.transcriptStatus,
       transcriptUpdatedAt: episode.transcriptUpdatedAt,
@@ -2085,6 +2112,13 @@ export class ManageComponent implements OnInit, OnDestroy {
           return;
         }
         const videoState = this.getTrailerVideoState(editor);
+        if (episode.episodeVideoFileName) {
+          editor.formModel.episodeVideoFileName = episode.episodeVideoFileName;
+          editor.formModel.episodeVideoBytes = episode.episodeVideoBytes ?? null;
+          editor.formModel.episodeVideoStaged = false;
+          editor.formModel.episodeVideoPendingFileName = '';
+          editor.formModel.episodeVideoPendingBytes = null;
+        }
         if (videoState.file && editor.trailerVideoDraftId && videoState.episodeId === editor.formModel.episodeId) {
           videoState.status = episode.trailerVideoFileName ? 'finalized' : videoState.status;
           if (episode.trailerVideoFileName) {
@@ -2480,6 +2514,13 @@ export class ManageComponent implements OnInit, OnDestroy {
         || definition.displayName(editor.formModel.episodeId || this.suggestedNextEpisodeId);
     }
 
+    if (kind === 'episodeVideo') {
+      return editor.formModel.episodeVideoFileName
+        || this.retryableUploadFiles.get(editor)?.episodeVideo?.name
+        || editor.formModel.episodeVideoPendingFileName
+        || definition.displayName(editor.formModel.episodeId || this.suggestedNextEpisodeId);
+    }
+
     const currentFileName = editor.formModel[definition.fileField];
     if (currentFileName) {
       return currentFileName;
@@ -2499,6 +2540,41 @@ export class ManageComponent implements OnInit, OnDestroy {
 
     const apiOrigin = new URL(environment.apiBaseUrl, window.location.origin).origin;
     return `${apiOrigin}/media/${segments.map((segment) => encodeURIComponent(segment)).join('/')}`;
+  }
+
+  getEpisodeVideoPreviewUrl(editor: EpisodeEditorState): string | null {
+    const fileName = editor.formModel.episodeVideoFileName?.trim();
+    if (!fileName) return null;
+    const relativePath = fileName.replace(/\\/g, '/').replace(/^\/+/, '');
+    const segments = relativePath.split('/');
+    if (segments.some((segment) => !segment || segment === '.' || segment === '..')) return null;
+    const apiOrigin = new URL(environment.apiBaseUrl, window.location.origin).origin;
+    return `${apiOrigin}/media/${segments.map((segment) => encodeURIComponent(segment)).join('/')}`;
+  }
+
+  getPendingEpisodeVideoPreviewUrl(editor: EpisodeEditorState): string | null {
+    return this.episodeVideoPreviewUrls.get(editor) ?? null;
+  }
+
+  getPendingEpisodeVideoFilename(editor: EpisodeEditorState): string {
+    return this.retryableUploadFiles.get(editor)?.episodeVideo?.name
+      ?? editor.formModel.episodeVideoPendingFileName
+      ?? '';
+  }
+
+  getEpisodeVideoSizeLabel(editor: EpisodeEditorState): string {
+    const bytes = editor.formModel.episodeVideoBytes;
+    return typeof bytes === 'number' && Number.isFinite(bytes) && bytes >= 0
+      ? `${(bytes / 1_000_000).toFixed(2)} MB`
+      : '';
+  }
+
+  getPendingEpisodeVideoSizeLabel(editor: EpisodeEditorState): string {
+    const bytes = this.retryableUploadFiles.get(editor)?.episodeVideo?.size
+      ?? editor.formModel.episodeVideoPendingBytes;
+    return typeof bytes === 'number' && Number.isFinite(bytes) && bytes >= 0
+      ? `${(bytes / 1_000_000).toFixed(2)} MB`
+      : '';
   }
 
   canUpload(editor: EpisodeEditorState): boolean {
@@ -3052,11 +3128,17 @@ export class ManageComponent implements OnInit, OnDestroy {
       return false;
     }
 
-    return Boolean(editor.formModel[definition.fileField]);
+    return Boolean(editor.formModel[definition.fileField])
+      || (kind === 'episodeVideo' && Boolean(this.retryableUploadFiles.get(editor)?.episodeVideo));
+  }
+
+  hasCurrentUpload(editor: EpisodeEditorState, kind: UploadKind): boolean {
+    const definition = this.uploadDefinitions.find((item) => item.kind === kind);
+    return Boolean(definition && editor.formModel[definition.fileField]);
   }
 
   canDeleteUpload(editor: EpisodeEditorState, kind: UploadKind): boolean {
-    if (kind === 'trailerVideo') {
+    if (kind === 'trailerVideo' || kind === 'episodeVideo') {
       return false;
     }
     return this.hasUploadedFile(editor, kind) && !this.isEpisodeEditorLive(editor);
@@ -3277,6 +3359,22 @@ export class ManageComponent implements OnInit, OnDestroy {
   }
 
   resetEditor(editor: EpisodeEditorState, afterSuccessfulSave = false): void {
+    const episodeVideoGeneration = (this.episodeVideoUploadGenerations.get(editor) ?? 0) + 1;
+    this.episodeVideoUploadGenerations.set(editor, episodeVideoGeneration);
+    this.episodeVideoUploadSubscriptions.get(editor)?.unsubscribe();
+    this.episodeVideoUploadSubscriptions.delete(editor);
+    const episodeVideoFile = this.retryableUploadFiles.get(editor)?.episodeVideo;
+    const episodeVideoPreviewUrl = this.episodeVideoPreviewUrls.get(editor);
+    if (!afterSuccessfulSave && editor.formModel.episodeId > 0
+      && (episodeVideoFile || editor.formModel.episodeVideoStaged || this.uploadStates.episodeVideo.busy)) {
+      this.apiService.deleteStagedEpisodeVideo(editor.formModel.episodeId, editor.trailerVideoDraftId)
+        .subscribe({ error: () => undefined });
+    }
+    const retryableFiles = this.retryableUploadFiles.get(editor);
+    if (retryableFiles?.episodeVideo) delete retryableFiles.episodeVideo;
+    this.uploadStates.episodeVideo = { busy: false, deleting: false, dragOver: false, progress: 0 };
+    if (episodeVideoPreviewUrl) URL.revokeObjectURL(episodeVideoPreviewUrl);
+    this.episodeVideoPreviewUrls.delete(editor);
     this.saveTransactionStates.delete(editor);
     this.cancelTrailerVideoWork(editor, afterSuccessfulSave ? 'selected' : 'canceled');
     this.clearYoutubeTrailerJobPolling(editor);
@@ -3320,6 +3418,7 @@ export class ManageComponent implements OnInit, OnDestroy {
       audio: { busy: false, deleting: false, dragOver: false, progress: 0 },
       trailer: { busy: false, deleting: false, dragOver: false, progress: 0 },
       trailerVideo: { busy: false, deleting: false, dragOver: false, progress: 0 },
+      episodeVideo: { busy: false, deleting: false, dragOver: false, progress: 0 },
       cover: { busy: false, deleting: false, dragOver: false, progress: 0 },
       coverLow: { busy: false, deleting: false, dragOver: false, progress: 0 },
     };
@@ -3372,6 +3471,11 @@ export class ManageComponent implements OnInit, OnDestroy {
       coverFileName: '',
       coverLowFileName: '',
       trailerFileName: '',
+      episodeVideoFileName: '',
+      episodeVideoBytes: null,
+      episodeVideoStaged: false,
+      episodeVideoPendingFileName: '',
+      episodeVideoPendingBytes: null,
       transcriptFileName: '',
       transcriptStatus: 'idle',
       transcriptUpdatedAt: '',
@@ -3468,6 +3572,7 @@ export class ManageComponent implements OnInit, OnDestroy {
       coverFileName: editor.formModel.coverFileName,
       coverLowFileName: editor.formModel.coverLowFileName,
       trailerFileName: editor.formModel.trailerFileName,
+      episodeVideoFileName: editor.formModel.episodeVideoFileName,
       youtube: editor.formModel.youtube,
       spotifyId: editor.formModel.spotifyId,
       musicCredits: this.serializeStructuredEntries(
@@ -4208,6 +4313,37 @@ export class ManageComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (kind === 'episodeVideo') {
+      const generation = (this.episodeVideoUploadGenerations.get(editor) ?? 0) + 1;
+      this.episodeVideoUploadGenerations.set(editor, generation);
+      this.episodeVideoUploadSubscriptions.get(editor)?.unsubscribe();
+      this.episodeVideoUploadSubscriptions.delete(editor);
+      const retryFiles = this.retryableUploadFiles.get(editor) ?? {};
+      retryFiles.episodeVideo = file;
+      this.retryableUploadFiles.set(editor, retryFiles);
+      const oldPreview = this.episodeVideoPreviewUrls.get(editor);
+      if (oldPreview) URL.revokeObjectURL(oldPreview);
+      this.episodeVideoPreviewUrls.set(editor, URL.createObjectURL(file));
+      if (editor.editingEpisodeId || editor.trailerVideoDraftId) {
+        this.startEpisodeVideoUpload(editor, episodeId, editor.trailerVideoDraftId ?? null, file, generation);
+      } else {
+        this.uploadStates.episodeVideo = { busy: true, deleting: false, dragOver: false, progress: 0 };
+        this.apiService.reserveEpisodeDraft(episodeId).subscribe({
+          next: (reservation) => {
+            if (this.episodeVideoUploadGenerations.get(editor) !== generation) return;
+            editor.trailerVideoDraftId = reservation.draftId;
+            this.startEpisodeVideoUpload(editor, episodeId, reservation.draftId, file, generation);
+          },
+          error: (error) => {
+            if (this.episodeVideoUploadGenerations.get(editor) !== generation) return;
+            this.uploadStates.episodeVideo = { busy: false, deleting: false, dragOver: false, progress: 0 };
+            this.errorMessage = error?.error?.message ?? 'Could not reserve the new episode before staging its video.';
+          },
+        });
+      }
+      return;
+    }
+
     const changesTrailerSource = kind === 'trailer' || kind === 'cover';
     if (changesTrailerSource) {
       this.invalidateTrailerCandidateForSourceChange(editor);
@@ -4397,6 +4533,8 @@ export class ManageComponent implements OnInit, OnDestroy {
         return this.apiService.uploadEpisodeTrailer(episodeId, file, createIntent);
       case 'trailerVideo':
         throw new Error('Trailer video uploads use the draft-aware upload flow.');
+      case 'episodeVideo':
+        throw new Error('Episode video uploads use the draft-aware upload flow.');
       case 'cover':
         return this.apiService.uploadEpisodeCover(episodeId, file, createIntent);
       case 'coverLow':
@@ -4404,9 +4542,50 @@ export class ManageComponent implements OnInit, OnDestroy {
     }
   }
 
+  private startEpisodeVideoUpload(editor: EpisodeEditorState, episodeId: number, draftId: string | null, file: File, generation: number): void {
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.uploadStates.episodeVideo = { busy: true, deleting: false, dragOver: false, progress: 0 };
+    const subscription = this.apiService.uploadEpisodeVideo(episodeId, draftId, file, editor === this.addEditorState)
+      .pipe(finalize(() => {
+        if (this.episodeVideoUploadGenerations.get(editor) !== generation) return;
+        this.uploadStates.episodeVideo = { ...this.uploadStates.episodeVideo, busy: false, dragOver: false };
+        this.episodeVideoUploadSubscriptions.delete(editor);
+      }))
+      .subscribe({
+        next: (event) => {
+          if (this.episodeVideoUploadGenerations.get(editor) !== generation) return;
+          if (event.type === HttpEventType.UploadProgress) {
+            const total = event.total ?? file.size;
+            this.uploadStates.episodeVideo = {
+              ...this.uploadStates.episodeVideo,
+              progress: total > 0 ? Math.round(100 * event.loaded / total) : 0,
+            };
+            return;
+          }
+          if (event.type === HttpEventType.Response) {
+            const response = event.body;
+            if (!response) return;
+            editor.formModel.episodeVideoStaged = true;
+            editor.formModel.episodeVideoPendingFileName = file.name;
+            editor.formModel.episodeVideoPendingBytes = response.bytes;
+            this.uploadStates.episodeVideo = { ...this.uploadStates.episodeVideo, progress: 100 };
+            this.successMessage = response.message || 'Podcast video staged. Save the episode to publish it in the feed.';
+            this.persistFormDrafts();
+          }
+        },
+        error: (error) => {
+          if (this.episodeVideoUploadGenerations.get(editor) !== generation) return;
+          this.uploadStates.episodeVideo = { ...this.uploadStates.episodeVideo, progress: 0 };
+          this.errorMessage = error?.error?.message ?? 'Could not stage the podcast video.';
+        },
+      });
+    this.episodeVideoUploadSubscriptions.set(editor, subscription);
+  }
+
   private getDeleteRequest(kind: UploadKind, episodeId: number) {
-    if (kind === 'trailerVideo') {
-      throw new Error('Trailer video replacement does not use the legacy delete flow.');
+    if (kind === 'trailerVideo' || kind === 'episodeVideo') {
+      throw new Error('Video replacement does not use the legacy delete flow.');
     }
     switch (kind) {
       case 'audio':

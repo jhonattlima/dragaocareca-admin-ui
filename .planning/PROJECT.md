@@ -16,7 +16,7 @@ Keep the admin workflow reliable, legible, and backend-driven so operators can m
 
 The admin workflow now presents immediate-versus-scheduled publication feedback, resets File Management and trailer state after successful Save, previews the complete numbered trailer title, and preserves the sectioned responsive form layout with a wider Title field.
 
-**Next:** Start the next cycle with `$gsd-new-milestone`.
+**Current milestone:** v1.4 Episode Video in RSS (Feat-28), Phase 13. The optional video card is implemented on the feature branch; release and desktop UAT remain blocked until API Phase 19 is merged and deployed. See root ecosystem Phase 36.
 
 ## Previous Milestone: v1.3 Publication UX Fixes — Shipped 2026-08-21
 
