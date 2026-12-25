@@ -3589,7 +3589,7 @@ export class ManageComponent implements OnInit, OnDestroy {
   }
 
   normalizeInstagramHashtags(values: string[]): string[] {
-    return [...new Set(values.map((value) => value.trim().replace(/^#+/, '').toLowerCase()).filter((value) => /^[\p{L}\p{N}_-]{1,100}$/u.test(value)).map((value) => `#${value}`))];
+    return [...new Set(values.map((value) => value.trim().replace(/^#+/, '').toLowerCase()).filter((value) => /^[\p{L}\p{N}_-]{1,100}$/u.test(value)).map((value) => `#${value}`))].slice(0, 30);
   }
 
   addInstagramMention(editor: EpisodeEditorState): void { editor.formModel.instagramCaptionMentions.push('@'); }
@@ -3896,7 +3896,7 @@ export class ManageComponent implements OnInit, OnDestroy {
     const source = candidates.length > 0
       ? candidates
       : this.serializeHashtags(editor.formModel.hashtags);
-    editor.formModel.instagramHashtags = this.normalizeInstagramHashtags(source).slice(0, 50);
+    editor.formModel.instagramHashtags = this.normalizeInstagramHashtags(source);
   }
 
   onInstagramHashtagsChange(editor: EpisodeEditorState): void {
