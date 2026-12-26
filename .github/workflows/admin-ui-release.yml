@@ -48,6 +48,7 @@ jobs:
           cache: npm
       - run: bash ops/test-retry-ssh-transport.sh
       - run: npm ci
+      - run: npm test -- --watch=false --browsers=ChromeHeadless --include=src/app/pages/manage/transcription-retry-status.spec.ts
       - run: npm run build -- --configuration=production
 
   publish:
