@@ -17,6 +17,7 @@ import {
   HashtagLookupResponse,
   SuggestedTagsSnapshot,
 } from '../../core/api.service';
+import { getTranscriptionRetryStatus } from './transcription-retry-status';
 import { environment } from '../../../environments/environment';
 
 type EpisodeListField = 'coverCredits' | 'tags';
@@ -175,6 +176,7 @@ interface EpisodeFormState extends Omit<EpisodeWriteInput, 'guests' | 'musicCred
   transcriptUpdatedAt?: string;
   transcriptStartedAt?: string | null;
   transcriptError?: string;
+  transcriptRetryAt?: string | null;
   transcriptProgress?: number | null;
   transcriptProvider?: string | null;
   summaryStatus?: 'idle' | 'pending' | 'processing' | 'done' | 'error';
@@ -2782,6 +2784,10 @@ export class ManageComponent implements OnInit, OnDestroy {
 
     switch (status) {
       case 'pending':
+        if (editor.formModel.transcriptRetryAt) {
+          const retryStatus = getTranscriptionRetryStatus(editor.formModel.transcriptRetryAt);
+          if (retryStatus) return retryStatus;
+        }
         if (editor.formModel.transcriptError) {
           return `Transcription is still running, but its status could not be checked: ${editor.formModel.transcriptError} Retrying automatically…`;
         }
@@ -3754,6 +3760,7 @@ export class ManageComponent implements OnInit, OnDestroy {
           editor.formModel.transcriptUpdatedAt = status.transcriptUpdatedAt ?? editor.formModel.transcriptUpdatedAt;
           editor.formModel.transcriptStartedAt = status.transcriptStartedAt ?? editor.formModel.transcriptStartedAt ?? null;
           editor.formModel.transcriptError = status.transcriptError ?? '';
+          editor.formModel.transcriptRetryAt = status.transcriptRetryAt ?? null;
           editor.formModel.transcriptProgress = status.progress ?? (status.status === 'done' ? 100 : null);
           editor.formModel.transcriptProvider = status.provider;
 
@@ -4358,6 +4365,7 @@ export class ManageComponent implements OnInit, OnDestroy {
       editor.formModel.transcriptUpdatedAt = new Date().toISOString();
       editor.formModel.transcriptStartedAt = null;
       editor.formModel.transcriptError = '';
+      editor.formModel.transcriptRetryAt = null;
       editor.formModel.transcriptProgress = 0;
       // A new transcript starts a new suggestion cycle; do not keep stale summary state.
       editor.formModel.summaryStatus = 'pending';
@@ -4411,6 +4419,9 @@ export class ManageComponent implements OnInit, OnDestroy {
             }
             if (typeof episode.transcriptError !== 'undefined') {
               editor.formModel.transcriptError = episode.transcriptError;
+            }
+            if (typeof episode.transcriptRetryAt !== 'undefined') {
+              editor.formModel.transcriptRetryAt = episode.transcriptRetryAt;
             }
             if (typeof episode.transcriptProgress !== 'undefined') {
               editor.formModel.transcriptProgress = episode.transcriptProgress;

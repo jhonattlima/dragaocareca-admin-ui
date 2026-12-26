@@ -35,6 +35,7 @@ export interface Episode {
   transcriptUpdatedAt?: string;
   transcriptStartedAt?: string | null;
   transcriptError?: string;
+  transcriptRetryAt?: string | null;
   transcriptProgress?: number | null;
   transcriptProvider?: string | null;
   summaryStatus?: 'idle' | 'pending' | 'processing' | 'done' | 'error';
@@ -213,6 +214,7 @@ export interface EpisodeTranscriptionStatus {
   transcriptStartedAt: string | null;
   progress: number | null;
   transcriptError: string | null;
+  transcriptRetryAt?: string | null;
   provider: string | null;
 }
 
@@ -223,6 +225,7 @@ export interface EpisodeTranscriptionQueueResponse {
   status: EpisodeTranscriptionStatus['status'];
   progress: number | null;
   transcriptError: string | null;
+  transcriptRetryAt?: string | null;
   message: string;
 }
 

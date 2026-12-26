@@ -62,6 +62,7 @@ The frontend stays thin:
   - episode form + table
   - optional full-episode MP4 card with drag/drop, progress, saved and pending file details, and separate saved/local previews; the new video remains staged until Save
   - file staging cards for episode audio, trailer audio, and covers; editing an episode stages replacement of one selected asset at a time, and **Update Episode** finalizes only staged replacements while retaining other files
+  - episode transcription status distinguishes queued/running work from a Groq quota cooldown and displays the next automatic checkpoint retry in the operator's local time
   - current JPEG and WebP cover thumbnails in the edit form
   - a visually separate trailer-video workspace with MP4 staging, private generated preview, editable transcript, optional caption settings, and manual YouTube upload controls; for a generated candidate, that explicit action approves/replaces the canonical trailer and connected destinations before starting a private YouTube transfer
   - upload progress bars

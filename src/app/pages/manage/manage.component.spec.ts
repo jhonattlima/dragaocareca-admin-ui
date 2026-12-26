@@ -2251,6 +2251,18 @@ describe('Phase 8.1 RED form contracts FORM-01 through FORM-05', () => {
     expect(component.getTranscriptionStatus(editor)).toContain('42%');
   });
 
+  it('shows the scheduled automatic retry while Groq quota is cooling down', () => {
+    const editor = component.addEditorState;
+    editor.formModel.transcriptStatus = 'pending';
+    editor.formModel.transcriptProvider = 'groq';
+    editor.formModel.transcriptRetryAt = new Date(Date.now() + 60_000).toISOString();
+
+    const status = component.getTranscriptionStatus(editor);
+    expect(status).toContain('Groq is waiting for audio quota');
+    expect(status).toContain('Automatic retry is expected at');
+    expect(status).toContain('saved transcript progress will resume');
+  });
+
   it('FORM-02/D-04 keeps trailer-audio mapping filename-only', () => {
     const editor = component.addEditorState;
     editor.formModel.episodeId = 42;
