@@ -258,7 +258,6 @@ export interface SuggestedTagRetrieval {
   cacheStatus: 'hit' | 'miss';
   regionCode: string;
   relevanceLanguage: string;
-  relevanceScore?: number;
 }
 
 export interface SuggestedTagsSnapshot {
@@ -274,8 +273,6 @@ export interface SuggestedTagsSnapshot {
   candidates: Array<{
     displayTag: string;
     normalizedTag: string;
-    relevant: boolean;
-    relevanceScore: number;
   }>;
   suggestions: SuggestedTagRetrieval[];
 }
