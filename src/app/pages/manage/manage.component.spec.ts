@@ -156,14 +156,14 @@ describe('ManageComponent summary flow', () => {
       status: 'done', version: 2, updatedAt: '2026-08-14T00:00:00.000Z', startedAt: null,
       finishedAt: '2026-08-14T00:00:00.000Z', retryAt: null, errorCategory: null,
       promptVersion: 'hashtags-v1', provider: null, suggestions: [
-        { displayTag: '#rpg', normalizedTag: '#rpg', approximateCount: 10, retrievedAt: null, cacheStatus: 'miss', regionCode: 'BR', relevanceLanguage: 'pt', relevanceScore: 90 },
-        { displayTag: '#fantasy', normalizedTag: '#fantasy', approximateCount: 9, retrievedAt: null, cacheStatus: 'miss', regionCode: 'BR', relevanceLanguage: 'pt', relevanceScore: 80 },
-        { displayTag: '#podcast', normalizedTag: '#podcast', approximateCount: 8, retrievedAt: null, cacheStatus: 'miss', regionCode: 'BR', relevanceLanguage: 'pt', relevanceScore: 70 },
+        { displayTag: '#rpg', normalizedTag: '#rpg', approximateCount: 10, retrievedAt: null, cacheStatus: 'miss', regionCode: 'BR', relevanceLanguage: 'pt' },
+        { displayTag: '#fantasy', normalizedTag: '#fantasy', approximateCount: 9, retrievedAt: null, cacheStatus: 'miss', regionCode: 'BR', relevanceLanguage: 'pt' },
+        { displayTag: '#podcast', normalizedTag: '#podcast', approximateCount: 8, retrievedAt: null, cacheStatus: 'miss', regionCode: 'BR', relevanceLanguage: 'pt' },
       ],
       candidates: [
-        { displayTag: '#rpg', normalizedTag: '#rpg', relevant: true, relevanceScore: 90 },
-        { displayTag: '#fantasy', normalizedTag: '#fantasy', relevant: true, relevanceScore: 80 },
-        { displayTag: '#podcast', normalizedTag: '#podcast', relevant: true, relevanceScore: 70 },
+        { displayTag: '#rpg', normalizedTag: '#rpg' },
+        { displayTag: '#fantasy', normalizedTag: '#fantasy' },
+        { displayTag: '#podcast', normalizedTag: '#podcast' },
       ],
     };
     apiService.getEpisodeGeneratedSummaryStatus.and.returnValue(of({
@@ -187,7 +187,7 @@ describe('ManageComponent summary flow', () => {
     const snapshot: SuggestedTagsSnapshot = {
       status: 'done', version: 1, updatedAt: '', startedAt: null, finishedAt: null, retryAt: null,
       errorCategory: null, promptVersion: null, provider: null,
-      candidates: [{ displayTag: '#suggested', normalizedTag: '#suggested', relevant: true, relevanceScore: 90 }],
+      candidates: [{ displayTag: '#suggested', normalizedTag: '#suggested' }],
       suggestions: [],
     };
     (component as unknown as { mergeSuggestedTags: (targetEditor: typeof editor, value: SuggestedTagsSnapshot) => void })

@@ -436,7 +436,7 @@
 
     <div class="section-block social-posting-section" aria-labelledby="social-posting-title">
       <h2 id="social-posting-title" class="manage-section-title">Instagram social posting</h2>
-      <p class="section-hint">The Instagram caption can include literal @handles and up to 50 hashtags. Hashtags are filled from the relevance research and remain editable. Literal @handles are not verified account tags.</p>
+      <p class="section-hint">The Instagram caption can include literal @handles and up to 30 hashtags. Suggestions prioritize central episode topics, then specific names, games, and franchises supported by the transcript. This order reflects content relevance, not estimated Instagram reach or popularity. Literal @handles are not verified account tags.</p>
       <div class="form-group mb-3">
         <label>Caption mentions (@handles in caption text)</label>
         <input
@@ -459,7 +459,7 @@
           (ngModelChange)="controller.onInstagramHashtagsTextChange(editor, $event)"
           aria-label="Instagram hashtags"
           placeholder="#hashtag1 #hashtag2 #hashtag3">
-        <small class="form-text text-muted">Automatically filled with the relevance hashtags used by the YouTube field; edit the text before saving.</small>
+        <small class="form-text text-muted">Automatically filled with transcript-grounded suggestions; fewer than 30 may be returned when the transcript supports fewer topics. Edit the text before saving.</small>
       </div>
       <div class="caption-preview" aria-live="polite">
         <strong>Caption preview</strong>
