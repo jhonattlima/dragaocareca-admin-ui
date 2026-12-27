@@ -12,3 +12,4 @@ status: implementation-complete
 - Focused release workflow specs passed: 9/9, covering transcription retry status plus hashtag curation, including isolation from YouTube hashtags when candidates are absent.
 - Build passed. The broad ManageComponent suite still has 24 unrelated old summary/YouTube/trailer failures; it is not the release workflow gate.
 - The first build attempt exceeded the component stylesheet budget; moving the new picker styles to global `styles.scss` resolved the build error. Existing style and initial-bundle budget warnings remain.
+- Admin UI PR #11 is open, with the API PR #38 and ecosystem PR #43.
