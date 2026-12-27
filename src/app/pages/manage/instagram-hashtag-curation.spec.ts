@@ -42,4 +42,9 @@ describe('Instagram hashtag curation', () => {
     const candidates = getInstagramHashtagCandidates(snapshot(['#tema1', '#tema2']));
     expect(seedInstagramHashtags(candidates, [], false)).toEqual(['#tema1', '#tema2']);
   });
+
+  it('does not copy YouTube hashtags into Instagram when there are no candidates', () => {
+    expect(seedInstagramHashtags([], ['#youtube-topic'], false)).toEqual([]);
+    expect(seedInstagramHashtags([], ['#manual-instagram'], true)).toEqual(['#manual-instagram']);
+  });
 });

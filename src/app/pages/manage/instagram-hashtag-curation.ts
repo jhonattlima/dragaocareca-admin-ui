@@ -18,9 +18,9 @@ export const getInstagramHashtagCandidates = (snapshot?: SuggestedTagsSnapshot):
   return [...new Set(candidates.flatMap((candidate) => normalizeInstagramHashtags([candidate])))];
 };
 
-export const seedInstagramHashtags = (candidates: string[], current: string[], manuallyEdited: boolean): string[] => {
-  if (manuallyEdited) return normalizeInstagramHashtags(current);
-  return normalizeInstagramHashtags(candidates.length > 0 ? candidates : current);
+export const seedInstagramHashtags = (candidates: string[], currentSelection: string[], manuallyEdited: boolean): string[] => {
+  if (manuallyEdited) return normalizeInstagramHashtags(currentSelection);
+  return normalizeInstagramHashtags(candidates);
 };
 
 export const toggleInstagramHashtagCandidate = (selectedValues: string[], tag: string): string[] => {

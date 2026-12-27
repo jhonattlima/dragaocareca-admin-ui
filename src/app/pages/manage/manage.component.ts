@@ -3914,7 +3914,7 @@ export class ManageComponent implements OnInit, OnDestroy {
   private seedInstagramHashtags(editor: EpisodeEditorState, candidates: string[]): void {
     editor.formModel.instagramHashtags = seedInstagramHashtags(
       candidates,
-      this.serializeHashtags(editor.formModel.hashtags),
+      editor.formModel.instagramHashtags,
       editor.instagramHashtagsManuallyEdited ?? false,
     );
   }
