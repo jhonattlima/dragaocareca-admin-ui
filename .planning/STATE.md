@@ -22,6 +22,10 @@ See: .planning/PROJECT.md
 **Core value:** Keep the admin workflow reliable, legible, and backend-driven so operators can manage episodes and inspect system state without fighting the UI.
 **Current focus:** Feat-28 adds the optional episode-video upload card after the API contract is available.
 
+## Recent Cross-Repository Package
+
+Feat-30 (`Feat-30-instagram-hashtag-curation`) adds an Instagram candidate picker backed by the API's transcript-grounded pool. The UI preselects five in editorial-priority order, permits selection/editing up to five, preserves manual choices while polling, and has an isolated spec included in the release workflow. See [the quick plan](./quick/20261227-feat-30-instagram-hashtag-curation/PLAN.md) and [implementation summary](./quick/20261227-feat-30-instagram-hashtag-curation/SUMMARY.md).
+
 ## Current Position
 
 Phase: 13 — Episode video upload card

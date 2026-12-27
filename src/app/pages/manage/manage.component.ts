@@ -18,6 +18,7 @@ import {
   SuggestedTagsSnapshot,
 } from '../../core/api.service';
 import { getTranscriptionRetryStatus } from './transcription-retry-status';
+import { getInstagramHashtagCandidates, MAX_INSTAGRAM_HASHTAGS, normalizeInstagramHashtags, seedInstagramHashtags, toggleInstagramHashtagCandidate } from './instagram-hashtag-curation';
 import { environment } from '../../../environments/environment';
 
 type EpisodeListField = 'coverCredits' | 'tags';
@@ -208,6 +209,7 @@ export interface EpisodeEditorState {
 })
 export class ManageComponent implements OnInit, OnDestroy {
   readonly self = this;
+  readonly maxInstagramHashtags = MAX_INSTAGRAM_HASHTAGS;
   activeTab: ManageTab = 'add';
   readonly episodeTypes = [
     'Leitura de pergaminhos',
@@ -754,7 +756,7 @@ export class ManageComponent implements OnInit, OnDestroy {
       title: episode.title,
       hashtags: this.getPersistedYoutubeHashtags(episode).join(' '),
       instagramCaptionMentions: [...(episode.instagramCaptionMentions ?? [])],
-      instagramHashtags: [...(episode.instagramHashtags ?? [])],
+      instagramHashtags: this.normalizeInstagramHashtags(episode.instagramHashtags ?? []),
       summary: episode.summary,
       pubDate: this.toDateTimeLocalValue(episode.pubDate),
       duration: episode.duration,
@@ -3595,7 +3597,21 @@ export class ManageComponent implements OnInit, OnDestroy {
   }
 
   normalizeInstagramHashtags(values: string[]): string[] {
-    return [...new Set(values.map((value) => value.trim().replace(/^#+/, '').toLowerCase()).filter((value) => /^[\p{L}\p{N}_-]{1,100}$/u.test(value)).map((value) => `#${value}`))].slice(0, 30);
+    return normalizeInstagramHashtags(values);
+  }
+
+  getInstagramHashtagCandidates(editor: EpisodeEditorState): string[] {
+    return getInstagramHashtagCandidates(editor.formModel.suggestedTags);
+  }
+
+  isInstagramHashtagSelected(editor: EpisodeEditorState, tag: string): boolean {
+    const normalized = this.normalizeInstagramHashtags([tag])[0];
+    return Boolean(normalized && editor.formModel.instagramHashtags.includes(normalized));
+  }
+
+  toggleInstagramHashtagCandidate(editor: EpisodeEditorState, tag: string): void {
+    editor.instagramHashtagsManuallyEdited = true;
+    editor.formModel.instagramHashtags = toggleInstagramHashtagCandidate(editor.formModel.instagramHashtags, tag);
   }
 
   addInstagramMention(editor: EpisodeEditorState): void { editor.formModel.instagramCaptionMentions.push('@'); }
@@ -3897,13 +3913,11 @@ export class ManageComponent implements OnInit, OnDestroy {
   }
 
   private seedInstagramHashtags(editor: EpisodeEditorState, candidates: string[]): void {
-    if (editor.instagramHashtagsManuallyEdited) {
-      return;
-    }
-    const source = candidates.length > 0
-      ? candidates
-      : this.serializeHashtags(editor.formModel.hashtags);
-    editor.formModel.instagramHashtags = this.normalizeInstagramHashtags(source);
+    editor.formModel.instagramHashtags = seedInstagramHashtags(
+      candidates,
+      editor.formModel.instagramHashtags,
+      editor.instagramHashtagsManuallyEdited ?? false,
+    );
   }
 
   onInstagramHashtagsChange(editor: EpisodeEditorState): void {
@@ -3912,7 +3926,7 @@ export class ManageComponent implements OnInit, OnDestroy {
 
   onInstagramHashtagsTextChange(editor: EpisodeEditorState, value: string): void {
     editor.instagramHashtagsManuallyEdited = true;
-    editor.formModel.instagramHashtags = String(value ?? '').trim().split(/\s+/u).filter(Boolean);
+    editor.formModel.instagramHashtags = this.normalizeInstagramHashtags(String(value ?? '').trim().split(/\s+/u).filter(Boolean));
   }
 
   onInstagramCaptionMentionsTextChange(editor: EpisodeEditorState, value: string): void {

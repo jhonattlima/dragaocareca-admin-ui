@@ -656,3 +656,50 @@ button[disabled] {
     flex-wrap: wrap;
   }
 }
+/* Feat-30 Instagram candidate picker */
+.instagram-candidate-picker {
+  border: 1px solid #d8e0e8;
+  border-radius: 0.5rem;
+  margin: 0.75rem 0;
+  padding: 0.7rem;
+}
+
+.instagram-candidate-picker-heading {
+  align-items: center;
+  color: #495057;
+  display: flex;
+  font-size: 0.85rem;
+  justify-content: space-between;
+  margin-bottom: 0.55rem;
+}
+
+.instagram-candidate-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.instagram-candidate-chip {
+  background: #fff;
+  border: 1px solid #0d6efd;
+  border-radius: 999px;
+  color: #084298;
+  cursor: pointer;
+  padding: 0.25rem 0.65rem;
+}
+
+.instagram-candidate-chip-selected {
+  background: #084298;
+  border-color: #084298;
+  color: #fff;
+}
+
+.instagram-candidate-chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.instagram-candidate-chip:focus-visible {
+  outline: 3px solid #0d6efd;
+  outline-offset: 2px;
+}

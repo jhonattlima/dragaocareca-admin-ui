@@ -436,7 +436,7 @@
 
     <div class="section-block social-posting-section" aria-labelledby="social-posting-title">
       <h2 id="social-posting-title" class="manage-section-title">Instagram social posting</h2>
-      <p class="section-hint">The Instagram caption can include literal @handles and up to 30 hashtags. Suggestions prioritize central episode topics, then specific names, games, and franchises supported by the transcript. This order reflects content relevance, not estimated Instagram reach or popularity. Literal @handles are not verified account tags.</p>
+      <p class="section-hint">The configured AI provider generates up to 30 transcript-grounded candidates and preselects the first five by editorial priority. Choose up to five for Instagram; fewer are fine when the transcript supports fewer topics. The order reflects content relevance, not estimated Instagram reach or popularity. Literal @handles are not verified account tags.</p>
       <div class="form-group mb-3">
         <label>Caption mentions (@handles in caption text)</label>
         <input
@@ -459,7 +459,29 @@
           (ngModelChange)="controller.onInstagramHashtagsTextChange(editor, $event)"
           aria-label="Instagram hashtags"
           placeholder="#hashtag1 #hashtag2 #hashtag3">
-        <small class="form-text text-muted">Automatically filled with transcript-grounded suggestions; fewer than 30 may be returned when the transcript supports fewer topics. Edit the text before saving.</small>
+        <small class="form-text text-muted">Select up to five hashtags. Editing this list keeps your choices when suggestions finish loading.</small>
+      </div>
+      <div class="instagram-candidate-picker" *ngIf="controller.getInstagramHashtagCandidates(editor) as candidates">
+        <div class="instagram-candidate-picker-heading">
+          <strong>Transcript-grounded candidates</strong>
+          <span>{{ editor.formModel.instagramHashtags.length }}/{{ controller.maxInstagramHashtags }} selected</span>
+        </div>
+        <div class="instagram-candidate-list" *ngIf="candidates.length > 0; else noInstagramCandidates">
+          <button
+            *ngFor="let candidate of candidates"
+            type="button"
+            class="instagram-candidate-chip"
+            [class.instagram-candidate-chip-selected]="controller.isInstagramHashtagSelected(editor, candidate)"
+            [attr.aria-pressed]="controller.isInstagramHashtagSelected(editor, candidate)"
+            [attr.aria-label]="(controller.isInstagramHashtagSelected(editor, candidate) ? 'Remove ' : 'Select ') + candidate + ' for Instagram'"
+            [disabled]="!controller.isInstagramHashtagSelected(editor, candidate) && editor.formModel.instagramHashtags.length >= controller.maxInstagramHashtags"
+            (click)="controller.toggleInstagramHashtagCandidate(editor, candidate)">
+            {{ candidate }}
+          </button>
+        </div>
+        <ng-template #noInstagramCandidates>
+          <small class="form-text text-muted">No automatic candidates are available. You can still enter hashtags manually.</small>
+        </ng-template>
       </div>
       <div class="caption-preview" aria-live="polite">
         <strong>Caption preview</strong>

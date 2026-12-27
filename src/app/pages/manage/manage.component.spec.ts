@@ -164,6 +164,9 @@ describe('ManageComponent summary flow', () => {
         { displayTag: '#rpg', normalizedTag: '#rpg' },
         { displayTag: '#fantasy', normalizedTag: '#fantasy' },
         { displayTag: '#podcast', normalizedTag: '#podcast' },
+        { displayTag: '#aventura', normalizedTag: '#aventura' },
+        { displayTag: '#dragao', normalizedTag: '#dragao' },
+        { displayTag: '#sexta', normalizedTag: '#sexta' },
       ],
     };
     apiService.getEpisodeGeneratedSummaryStatus.and.returnValue(of({
@@ -177,7 +180,30 @@ describe('ManageComponent summary flow', () => {
     expect(editor.formModel.hashtags).toBe('#manual #rpg #fantasy');
     expect(editor.formModel.tags).toEqual(['podcast', 'rpg']);
     expect(editor.formModel.summary).toBe('Generated');
-    expect(editor.formModel.instagramHashtags).toEqual(['#rpg', '#fantasy', '#podcast']);
+    expect(editor.formModel.instagramHashtags).toEqual(['#rpg', '#fantasy', '#podcast', '#aventura', '#dragao']);
+  });
+
+  it('lets the operator swap a preselected candidate while enforcing the five-hashtag Instagram limit', () => {
+    const editor = component.addEditorState;
+    editor.formModel.suggestedTags = {
+      status: 'done', version: 1, updatedAt: '', startedAt: null, finishedAt: null, retryAt: null,
+      errorCategory: null, promptVersion: null, provider: 'gemini', suggestions: [],
+      candidates: Array.from({ length: 7 }, (_, index) => ({ displayTag: `#topic${index + 1}`, normalizedTag: `#topic${index + 1}` })),
+    };
+    component['seedInstagramHashtags'](editor, component.getInstagramHashtagCandidates(editor));
+    expect(editor.formModel.instagramHashtags).toEqual(['#topic1', '#topic2', '#topic3', '#topic4', '#topic5']);
+    component.toggleInstagramHashtagCandidate(editor, '#topic6');
+    expect(editor.formModel.instagramHashtags).toEqual(['#topic1', '#topic2', '#topic3', '#topic4', '#topic5']);
+    component.toggleInstagramHashtagCandidate(editor, '#topic2');
+    component.toggleInstagramHashtagCandidate(editor, '#topic6');
+    expect(editor.formModel.instagramHashtags).toEqual(['#topic1', '#topic3', '#topic4', '#topic5', '#topic6']);
+    expect(component.getInstagramHashtagCandidates(editor)).toHaveSize(7);
+  });
+
+  it('normalizes manual Instagram hashtag text to five unique valid tags', () => {
+    const editor = component.addEditorState;
+    component.onInstagramHashtagsTextChange(editor, '#One #two #THREE #four #five #six #two invalid!');
+    expect(editor.formModel.instagramHashtags).toEqual(['#one', '#two', '#three', '#four', '#five']);
   });
 
   it('keeps manual Instagram hashtag edits when suggestion polling returns', () => {
