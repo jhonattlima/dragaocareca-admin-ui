@@ -17,7 +17,7 @@ Show the API's transcript-grounded candidate pool, preselect up to five candidat
 3. Selecting a candidate adds it; deselecting removes it. Manual edits remain authoritative when candidate polling completes.
 4. Seed first five candidates on a new generated result or clean edit; preserve saved/manual selections on reload.
 5. Explain that order is editorial relevance, not Instagram reach/popularity, and that fewer than five are valid.
-6. Run focused specs/build according to repository gates.
+6. Add an isolated curation spec to the Admin UI release workflow, then run focused specs/build according to repository gates.
 
 ## Contract
 

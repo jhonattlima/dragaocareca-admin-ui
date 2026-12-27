@@ -7,7 +7,8 @@ status: implementation-complete
 # Summary
 
 - The editor now displays transcript-grounded candidates and preselects up to five in provider editorial order.
-- Candidate toggles allow swapping choices; text editing stays available and normalization caps selections at five.
+- Candidate toggles allow swapping choices; text editing stays available and normalization caps selections at five. The reusable curation rules have their own isolated spec.
 - Saved legacy hashtag lists are normalized to five when opened. Manual choices remain stable when candidate polling completes.
-- Build passed. The ManageComponent browser suite executed 94 specs: 70 passed, 24 failed in existing summary/YouTube/trailer cases; the new curation specs passed and are unrelated to those failures.
+- Focused release workflow specs passed: 8/8, covering transcription retry status plus hashtag curation.
+- Build passed. The broad ManageComponent suite still has 24 unrelated old summary/YouTube/trailer failures; it is not the release workflow gate.
 - The first build attempt exceeded the component stylesheet budget; moving the new picker styles to global `styles.scss` resolved the build error. Existing style and initial-bundle budget warnings remain.
