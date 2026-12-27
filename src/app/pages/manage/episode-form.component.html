@@ -464,7 +464,7 @@
       <div class="instagram-candidate-picker" *ngIf="controller.getInstagramHashtagCandidates(editor) as candidates">
         <div class="instagram-candidate-picker-heading">
           <strong>Transcript-grounded candidates</strong>
-          <span>{{ editor.formModel.instagramHashtags.length }}/5 selected</span>
+          <span>{{ editor.formModel.instagramHashtags.length }}/{{ controller.maxInstagramHashtags }} selected</span>
         </div>
         <div class="instagram-candidate-list" *ngIf="candidates.length > 0; else noInstagramCandidates">
           <button
@@ -474,7 +474,7 @@
             [class.instagram-candidate-chip-selected]="controller.isInstagramHashtagSelected(editor, candidate)"
             [attr.aria-pressed]="controller.isInstagramHashtagSelected(editor, candidate)"
             [attr.aria-label]="(controller.isInstagramHashtagSelected(editor, candidate) ? 'Remove ' : 'Select ') + candidate + ' for Instagram'"
-            [disabled]="!controller.isInstagramHashtagSelected(editor, candidate) && editor.formModel.instagramHashtags.length >= 5"
+            [disabled]="!controller.isInstagramHashtagSelected(editor, candidate) && editor.formModel.instagramHashtags.length >= controller.maxInstagramHashtags"
             (click)="controller.toggleInstagramHashtagCandidate(editor, candidate)">
             {{ candidate }}
           </button>

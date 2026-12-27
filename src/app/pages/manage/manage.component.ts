@@ -18,7 +18,7 @@ import {
   SuggestedTagsSnapshot,
 } from '../../core/api.service';
 import { getTranscriptionRetryStatus } from './transcription-retry-status';
-import { getInstagramHashtagCandidates, normalizeInstagramHashtags, seedInstagramHashtags, toggleInstagramHashtagCandidate } from './instagram-hashtag-curation';
+import { getInstagramHashtagCandidates, MAX_INSTAGRAM_HASHTAGS, normalizeInstagramHashtags, seedInstagramHashtags, toggleInstagramHashtagCandidate } from './instagram-hashtag-curation';
 import { environment } from '../../../environments/environment';
 
 type EpisodeListField = 'coverCredits' | 'tags';
@@ -209,6 +209,7 @@ export interface EpisodeEditorState {
 })
 export class ManageComponent implements OnInit, OnDestroy {
   readonly self = this;
+  readonly maxInstagramHashtags = MAX_INSTAGRAM_HASHTAGS;
   activeTab: ManageTab = 'add';
   readonly episodeTypes = [
     'Leitura de pergaminhos',
