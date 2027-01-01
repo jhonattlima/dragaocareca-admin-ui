@@ -165,7 +165,7 @@ describe('ApiService artifact jobs', () => {
   });
 
   it('starts an artifact job with the exact trailer-video selector in the canonical request body', () => {
-    const artifacts: EpisodeArtifactSelector[] = ['episode', 'trailer', 'trailer-video', 'image', 'image-low', 'transcript'];
+    const artifacts: EpisodeArtifactSelector[] = ['episode', 'trailer', 'trailer-video', 'episode-video', 'image', 'image-low', 'transcript'];
     const snapshot = createSnapshot({ requested: artifacts });
     let response: EpisodeArtifactJobSnapshot | undefined;
 
