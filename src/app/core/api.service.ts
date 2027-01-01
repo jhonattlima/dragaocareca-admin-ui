@@ -287,7 +287,7 @@ export interface HashtagLookupResponse extends SuggestedTagRetrieval {
   retryAt: string | null;
 }
 
-export type EpisodeArtifactSelector = 'episode' | 'trailer' | 'image' | 'image-low' | 'transcript' | 'trailer-video';
+export type EpisodeArtifactSelector = 'episode' | 'trailer' | 'image' | 'image-low' | 'transcript' | 'trailer-video' | 'episode-video';
 
 export interface EpisodeArtifactJobSnapshot {
   jobId: string;

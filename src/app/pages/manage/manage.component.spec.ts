@@ -1234,6 +1234,7 @@ describe('ManageComponent artifact download modal', () => {
     fileName: ' episode-42.mp3 ',
     trailerFileName: '',
     trailerVideoFileName: 'episodes/42/trailer.mp4',
+    episodeVideoFileName: 'episodes/42/final-cut.mp4',
     coverFileName: 'cover-42.jpg',
     coverLowFileName: 'cover-42.webp',
     transcriptFileName: 'transcript-42.txt',
@@ -1277,7 +1278,7 @@ describe('ManageComponent artifact download modal', () => {
       headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename="episode-42-artifacts.zip"' }),
     })));
     await TestBed.configureTestingModule({
-      declarations: [ManageComponent, EpisodeFormComponent],
+      declarations: [ManageComponent, EpisodeFormComponent, TrailerVideoWorkspaceComponent],
       imports: [CommonModule, FormsModule],
       providers: [{ provide: ApiService, useValue: apiService }],
     }).compileComponents();
@@ -1310,7 +1311,7 @@ describe('ManageComponent artifact download modal', () => {
     expect(document.activeElement?.id).toBe('artifactModalTitle');
   }));
 
-  it('UI-03 and UI-04 render the six canonical options in order with finalized trailer-video availability', () => {
+  it('UI-03 and UI-04 render the seven canonical options in order with finalized video availability', () => {
     component.openArtifactModal(episode);
     fixture.detectChanges();
 
@@ -1319,17 +1320,30 @@ describe('ManageComponent artifact download modal', () => {
       'Episode audio .mp3',
       'Trailer .mp3',
       'Trailer video .mp4',
+      'Full episode video .mp4',
       'Cover art .jpg/.jpeg',
       'Low cover art .webp',
       'Transcript .txt',
     ]);
     const checkboxes = Array.from(fixture.nativeElement.querySelectorAll('.artifact-option input')) as HTMLInputElement[];
-    expect(checkboxes.map((checkbox) => checkbox.checked)).toEqual([true, false, true, true, true, true]);
+    expect(checkboxes.map((checkbox) => checkbox.checked)).toEqual([true, false, true, true, true, true, true]);
     expect(checkboxes[1].disabled).toBeTrue();
     expect(checkboxes[1].parentElement?.textContent).toContain('Unavailable — file not uploaded.');
     expect(checkboxes[0].parentElement?.querySelector('.artifact-option-filename')?.getAttribute('title')).toBe('episode-42.mp3');
     expect(checkboxes[2].disabled).toBeFalse();
     expect(checkboxes[2].parentElement?.querySelector('.artifact-option-filename')?.getAttribute('title')).toBe('episodes/42/trailer.mp4');
+    expect(checkboxes[3].disabled).toBeFalse();
+    expect(checkboxes[3].parentElement?.querySelector('.artifact-option-filename')?.getAttribute('title')).toBe('episodes/42/final-cut.mp4');
+  });
+
+  it('leaves full-episode video unavailable when no saved episode-video filename exists', () => {
+    for (const candidate of [{ episodeVideoFileName: undefined }, { episodeVideoFileName: null }, { episodeVideoFileName: '' }]) {
+      component.openArtifactModal({ ...episode, ...candidate });
+      const option = component.artifactOptions.find((entry) => entry.selector === 'episode-video');
+      expect(option?.available).toBeFalse();
+      expect(option?.checked).toBeFalse();
+      expect(option?.tooltip).toBe('Unavailable — file not uploaded.');
+    }
   });
 
   it('leaves trailer-video unavailable and excludes it for absent, null, and staged-like DTO state', () => {
@@ -1357,7 +1371,7 @@ describe('ManageComponent artifact download modal', () => {
     expect(component.artifactModalMessage).toContain('Select at least one');
 
     component.artifactOptions[0].checked = true;
-    component.artifactOptions[3].checked = true;
+    component.artifactOptions[4].checked = true;
     apiService.startEpisodeArtifactJob.and.returnValue(of(completedSnapshot({ state: 'pending', progress: 0 })));
     component.confirmArtifactJob();
     expect(apiService.startEpisodeArtifactJob).toHaveBeenCalledOnceWith(42, ['episode', 'image']);
@@ -1375,6 +1389,18 @@ describe('ManageComponent artifact download modal', () => {
     component.confirmArtifactJob();
 
     expect(apiService.startEpisodeArtifactJob).toHaveBeenCalledOnceWith(42, ['trailer-video']);
+    expect(apiService.downloadEpisodeArtifact).toHaveBeenCalledOnceWith(snapshot.downloadUrl as string);
+  });
+
+  it('submits the full-episode video selector through the existing artifact job flow', () => {
+    const snapshot = completedSnapshot({ requested: ['episode-video'], available: ['episode-video'] });
+    apiService.startEpisodeArtifactJob.and.returnValue(of(snapshot));
+    component.openArtifactModal(episode);
+    component.artifactOptions.forEach((option) => option.checked = option.selector === 'episode-video');
+
+    component.confirmArtifactJob();
+
+    expect(apiService.startEpisodeArtifactJob).toHaveBeenCalledOnceWith(42, ['episode-video']);
     expect(apiService.downloadEpisodeArtifact).toHaveBeenCalledOnceWith(snapshot.downloadUrl as string);
   });
 

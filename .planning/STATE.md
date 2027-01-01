@@ -2,9 +2,9 @@
 gsd_state_version: 1.0
 milestone: v1.4
 milestone_name: Episode Video in RSS
-status: UI implementation prepared; API release and desktop UAT pending
-last_updated: "2026-12-19T13:20:00Z"
-last_activity: 2026-12-19
+status: Feat-38 artifact download option implemented; API and UI releases pending
+last_updated: "2027-01-01T19:26:00-03:00"
+last_activity: 2027-01-01
 progress:
   total_phases: 1
   completed_phases: 0
@@ -20,7 +20,7 @@ progress:
 See: .planning/PROJECT.md
 
 **Core value:** Keep the admin workflow reliable, legible, and backend-driven so operators can manage episodes and inspect system state without fighting the UI.
-**Current focus:** Feat-28 adds the optional episode-video upload card after the API contract is available.
+**Current focus:** Feat-38 adds the saved full-episode video to the artifact download dialog after the API selector is deployed.
 
 ## Recent Cross-Repository Package
 
@@ -30,8 +30,8 @@ Feat-30 (`Feat-30-instagram-hashtag-curation`) adds an Instagram candidate picke
 
 Phase: 13 — Episode video upload card
 Plan: 13-01 implementation prepared
-Status: Code and non-test build complete; merge/release and manual UAT wait on API Phase 19 deployment
-Last activity: 2026-12-19 — added separate episode-video card and pending/saved preview lifecycle
+Status: Feat-28 upload/RSS integration is shipped. Feat-38 download option, focused tests, and build are complete; API release must precede UI release.
+Last activity: 2027-01-01 — added full-episode video to artifact downloads.
 
 ## Performance Metrics
 
